@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { makeArt } from '../art';
+import { Bot, BOT_NAMES, type BotKind, type Input, type View } from '../bot';
 import { hud } from '../hud';
+import { test } from '../test';
 
 const T = 16; // 타일 크기
 const COLS = 40, ROWS = 22;
 const OY = 4; // 640x360 화면에 352px 방을 가운데 놓기 위한 여백
 const DOOR = [19, 20]; // 위쪽 벽의 문 위치 (열)
+const DOOR_X = 20 * T;
 
 type V2 = Phaser.Math.Vector2;
 const V = (x = 0, y = 0) => new Phaser.Math.Vector2(x, y);
@@ -15,21 +18,24 @@ const P = {
   speed: 110,
   maxHp: 6,
   fireCd: 0.5, // 초당 2발
-  bulletSpeed: 320, bulletLife: 0.7, bulletDmg: 1, autoRange: 150,
-  parryWindow: 0.2, parryCd: 0.55, parryMiss: 0.3, // 패링 실패 시 경직
+  bulletSpeed: 320, bulletLife: 0.7, bulletDmg: 1,
+  parryWindow: 0.2, // 패링 자세 시간 (이 안에 맞으면 성공)
+  parryCd: 1.6, // 패링 쿨타임
+  parryMiss: 0.3, // 패링 실패 시 경직
+  guardTime: 0.5, // 패링 성공 후 이 시간 동안 들어오는 공격을 전부 막는다 (막는 동안은 이동만 가능)
   rollTime: 0.28, rollSpeed: 270, rollCd: 0.6,
   hurtInvuln: 0.9,
 };
 
 interface Kind {
-  tex: string; hp: number; speed: number; range: number;
+  name: 'imp' | 'brute'; label: string; tex: string; hp: number; speed: number; range: number;
   windup: number; attack: number; recover: number; stun: number; dmg: number;
 }
 const KINDS: Record<'imp' | 'brute', Kind> = {
   // 잡귀: 멈칫한 뒤 직선으로 돌진
-  imp: { tex: 'imp', hp: 2, speed: 52, range: 48, windup: 0.45, attack: 0.2, recover: 0.6, stun: 1.2, dmg: 1 },
+  imp: { name: 'imp', label: '잡귀', tex: 'imp', hp: 2, speed: 52, range: 48, windup: 0.45, attack: 0.2, recover: 0.6, stun: 1.2, dmg: 1 },
   // 덩치: 빨간 영역을 보여 준 뒤 앞쪽을 내려침
-  brute: { tex: 'brute', hp: 6, speed: 30, range: 30, windup: 0.75, attack: 0.15, recover: 0.9, stun: 1.6, dmg: 2 },
+  brute: { name: 'brute', label: '덩치', tex: 'brute', hp: 6, speed: 30, range: 30, windup: 0.75, attack: 0.15, recover: 0.9, stun: 1.6, dmg: 2 },
 };
 
 interface Enemy {
@@ -43,37 +49,44 @@ interface Enemy {
   knockT: number;
   flashT: number;
   mark?: Phaser.GameObjects.Image;
+  inWallT: number; // 벽 안에 겹쳐 있던 시간 (자동 테스트 검사용)
 }
+
+const BOT_ORDER: (BotKind | null)[] = [null, 'random', 'novice', 'expert'];
+let botKind: BotKind | null = test.on ? test.bot : null; // 방을 넘어가도 유지
 
 export class GameScene extends Phaser.Scene {
   private room = 1;
   private hp = P.maxHp;
   private player!: Phaser.Physics.Arcade.Sprite;
+  private gun!: Phaser.GameObjects.Image;
   private enemies: Enemy[] = [];
+  private bullets: Phaser.Physics.Arcade.Image[] = [];
+  private grid: number[][] = [];
   private walls!: Phaser.Physics.Arcade.StaticGroup;
   private doorTiles: Phaser.GameObjects.Image[] = [];
   private doorBlock: Phaser.Physics.Arcade.Image[] = [];
   private doorOpen = false;
   private fx!: Phaser.GameObjects.Graphics;
+  private roomTime = 0;
 
   // 플레이어 상태
   private aim = V(0, -1);
   private moveDir = V(0, -1);
   private attackCd = 0;
-  private parryT = 0; private parryCd = 0; private parryMiss = 0;
+  private parryT = 0; private parryCd = 0; private parryMiss = 0; private guardT = 0;
   private rollT = 0; private rollCd = 0; private rollDir = V();
   private invuln = 0;
   private hitstop = 0;
   private dead = false;
   private ghostT = 0;
-  private gun!: Phaser.GameObjects.Image;
-  private bullets: Phaser.Physics.Arcade.Image[] = [];
+  private lastHitBy = '';
 
   // 입력
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private wantAttack = false; private wantParry = false; private wantRoll = false;
   private usingMouse = false;
-  autoAim = false;
+  private bot: Bot | null = null;
 
   constructor() {
     super('Game');
@@ -83,8 +96,8 @@ export class GameScene extends Phaser.Scene {
     this.room = data.room ?? 1;
     this.hp = data.hp ?? P.maxHp;
     Object.assign(this, {
-      enemies: [], bullets: [], doorTiles: [], doorBlock: [], doorOpen: false, dead: false,
-      attackCd: 0, parryT: 0, parryCd: 0, parryMiss: 0, rollT: 0, rollCd: 0, invuln: 0, hitstop: 0,
+      enemies: [], bullets: [], doorTiles: [], doorBlock: [], doorOpen: false, dead: false, roomTime: 0,
+      attackCd: 0, parryT: 0, parryCd: 0, parryMiss: 0, guardT: 0, rollT: 0, rollCd: 0, invuln: 0, hitstop: 0,
     });
   }
 
@@ -93,8 +106,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    if (test.on && !test.cur) test.newRun();
     this.buildRoom();
-    this.fx = this.add.graphics().setDepth(-500);
+    this.fx = this.add.graphics().setDepth(5500);
 
     this.player = this.physics.add.sprite(COLS * T / 2, OY + (ROWS - 3) * T, 'player');
     this.player.body!.setSize(8, 6).setOffset(3, 9);
@@ -104,16 +118,21 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setZoom(2).setBounds(0, 0, COLS * T, OY * 2 + ROWS * T).startFollow(this.player, true, 0.15, 0.15);
 
     this.spawnEnemies();
+    this.setBot(botKind);
 
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,SPACE,T,R') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,SPACE,T,R,B') as Record<string, Phaser.Input.Keyboard.Key>;
     kb.on('keydown-J', () => (this.wantAttack = true));
     kb.on('keydown-K', () => (this.wantParry = true));
     kb.on('keydown-SPACE', () => (this.wantRoll = true));
     kb.on('keydown-T', () => {
-      this.autoAim = !this.autoAim;
-      hud.setAuto(this.autoAim);
-      hud.toast(`자동 조준 ${this.autoAim ? '켜짐' : '꺼짐'}`);
+      hud.setAuto(!hud.auto);
+      hud.toast(`자동 조준 ${hud.auto ? '켜짐' : '꺼짐'}`);
+    });
+    kb.on('keydown-B', () => {
+      const next = BOT_ORDER[(BOT_ORDER.indexOf(botKind) + 1) % BOT_ORDER.length];
+      this.setBot(next);
+      hud.toast(next ? `봇 플레이: ${BOT_NAMES[next]}` : '봇 꺼짐 (직접 플레이)');
     });
     kb.on('keydown-R', () => this.dead && this.restartRun());
 
@@ -126,12 +145,18 @@ export class GameScene extends Phaser.Scene {
       else if (p.leftButtonDown()) this.wantAttack = true;
     });
 
-    this.autoAim = hud.auto;
     hud.setRoom(this.room);
     hud.setHp(this.hp, P.maxHp);
     hud.setLeft(this.enemies.length);
     hud.onRestart = () => this.restartRun();
     (window as unknown as { scene: GameScene }).scene = this;
+  }
+
+  private setBot(kind: BotKind | null) {
+    botKind = kind;
+    this.bot = kind ? new Bot(kind) : null;
+    if (this.bot) this.bot.onStuck = () => test.cur && test.cur.stuck++;
+    hud.setBot(kind ? BOT_NAMES[kind] : null);
   }
 
   // ───────────── 방 만들기 ─────────────
@@ -148,6 +173,7 @@ export class GameScene extends Phaser.Scene {
       for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) grid[y][x] = 1;
       i++;
     }
+    this.grid = grid;
 
     this.walls = this.physics.add.staticGroup();
     for (let r = 0; r < ROWS; r++)
@@ -168,6 +194,12 @@ export class GameScene extends Phaser.Scene {
     this.walls.refresh();
   }
 
+  private isWall(x: number, y: number) {
+    const c = Math.floor(x / T), r = Math.floor((y - OY) / T);
+    if (r === 0 && DOOR.includes(c)) return !this.doorOpen;
+    return this.grid[r]?.[c] !== 0;
+  }
+
   private spawnEnemies() {
     const n = 2 + this.room;
     for (let i = 0; i < n; i++) {
@@ -176,78 +208,101 @@ export class GameScene extends Phaser.Scene {
       for (let tries = 0; tries < 50; tries++) {
         x = Phaser.Math.Between(2, COLS - 3) * T + T / 2;
         y = OY + Phaser.Math.Between(2, ROWS - 8) * T + T / 2;
-        const blocked = this.walls.getChildren().some((w) => Phaser.Math.Distance.Between(x, y, (w as Phaser.GameObjects.Image).x, (w as Phaser.GameObjects.Image).y) < 14);
+        const blocked = this.isWall(x, y) || this.isWall(x - T, y) || this.isWall(x + T, y);
         if (!blocked && Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 120) break;
       }
       const s = this.physics.add.sprite(x, y, kind.tex);
       if (kind === KINDS.brute) s.body!.setSize(12, 6).setOffset(4, 10);
       else s.body!.setSize(8, 5).setOffset(2, 6);
       this.physics.add.collider(s, this.walls);
-      this.enemies.push({ s, k: kind, hp: kind.hp, state: 'chase', t: Math.random() * 0.5, dir: V(), hitDone: false, knockT: 0, flashT: 0 });
+      this.enemies.push({ s, k: kind, hp: kind.hp, state: 'chase', t: Math.random() * 0.5, dir: V(), hitDone: false, knockT: 0, flashT: 0, inWallT: 0 });
     }
     for (const a of this.enemies) for (const b of this.enemies) if (a !== b) this.physics.add.collider(a.s, b.s);
   }
 
   // ───────────── 매 프레임 ─────────────
   update(_time: number, delta: number) {
-    if (!hud.started) return;
+    if (!hud.started && !test.on) return;
     const dt = Math.min(delta / 1000, 0.05);
     if (this.hitstop > 0) {
       this.hitstop -= dt;
       if (this.hitstop <= 0) this.physics.resume();
       return;
     }
+    this.roomTime += dt;
+    if (test.cur) test.cur.gameTime += dt;
     this.fx.clear();
-    if (!this.dead) this.updatePlayer(dt);
+    if (!this.dead) this.updatePlayer(dt, this.bot ? this.bot.think(this.view(), dt) : this.humanInput());
     this.updateBullets(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.player.setDepth(this.player.y);
     this.wantAttack = this.wantParry = this.wantRoll = false;
+    if (test.on) this.checkBugs();
 
-    // 열린 문으로 나가면 다음 방
-    if (this.doorOpen && !this.dead && this.player.y < OY + T * 1.2) {
+    // 열린 문 칸에 들어서야 다음 방
+    if (this.doorOpen && !this.dead && this.player.y < OY + 10 && Math.abs(this.player.x - DOOR_X) < T) {
+      if (test.cur) test.cur.room = this.room + 1;
+      if (test.on && this.room + 1 > test.roomCap) return this.endTestRun('cleared');
       this.scene.restart({ room: this.room + 1, hp: Math.min(P.maxHp, this.hp + 1) });
     }
   }
 
-  private updatePlayer(dt: number) {
+  private humanInput(): Input {
     const k = this.keys;
     const mv = V(
       (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0),
       (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0),
     ).normalize();
-    if (mv.lengthSq() > 0) this.moveDir.copy(mv);
-
-    // 조준: 자동 조준 > 마우스 > 이동 방향
+    // 조준: 자동 조준(가장 가까운 적) > 마우스 > 이동 방향. 쏘는 건 항상 직접.
+    let aim: V2 | null = null;
     const near = this.nearestEnemy();
-    if (this.autoAim && near) this.aim.set(near.s.x - this.player.x, near.s.y - this.player.y).normalize();
+    if (hud.auto && near) aim = V(near.s.x - this.player.x, near.s.y - this.player.y);
     else if (this.usingMouse) {
       const p = this.input.activePointer;
       const d = V(p.worldX - this.player.x, p.worldY - this.player.y);
-      if (d.lengthSq() > 4) this.aim.copy(d.normalize());
-    } else this.aim.copy(this.moveDir);
-    if (this.autoAim && near && Phaser.Math.Distance.Between(near.s.x, near.s.y, this.player.x, this.player.y) < P.autoRange) this.wantAttack = true;
+      if (d.lengthSq() > 4) aim = d; // 커서가 몸에 너무 가까우면 조준이 떨리지 않게 무시
+    } else if (mv.lengthSq() > 0) aim = mv.clone();
+    return { mv, aim, attack: this.wantAttack, parry: this.wantParry, roll: this.wantRoll };
+  }
+
+  private view(): View {
+    return {
+      px: this.player.x, py: this.player.y,
+      enemies: this.enemies.map((e) => ({ x: e.s.x, y: e.s.y, state: e.state, t: e.t, dir: e.dir, kind: e.k.name })),
+      parryReady: this.parryCd <= 0 && this.rollT <= 0 && this.parryMiss <= 0,
+      doorOpen: this.doorOpen, doorX: DOOR_X, doorY: OY,
+    };
+  }
+
+  private updatePlayer(dt: number, inp: Input) {
+    const mv = inp.mv;
+    if (mv.lengthSq() > 0) this.moveDir.copy(mv);
+    if (inp.aim && inp.aim.lengthSq() > 1e-6) this.aim.copy(inp.aim).normalize();
 
     this.attackCd -= dt; this.parryCd -= dt; this.rollCd -= dt; this.invuln -= dt;
 
-    // 패링 자세 / 실패 경직
+    // 패링: 자세(parryT) → 성공하면 막기(guardT), 빗나가면 경직(parryMiss)
     if (this.parryT > 0) {
       this.parryT -= dt;
       if (this.parryT <= 0) this.parryMiss = P.parryMiss;
     } else if (this.parryMiss > 0) this.parryMiss -= dt;
-    const busy = this.parryT > 0 || this.parryMiss > 0;
+    if (this.guardT > 0) this.guardT -= dt;
+    const guarding = this.parryT > 0 || this.guardT > 0; // 이동만 가능
+    const rooted = this.parryMiss > 0;
 
-    if (this.wantRoll && this.rollCd <= 0 && !busy && this.rollT <= 0) {
+    if (inp.roll && this.rollCd <= 0 && !guarding && !rooted && this.rollT <= 0) {
       this.rollT = P.rollTime;
       this.rollCd = P.rollCd;
-      this.rollDir.copy(mv.lengthSq() > 0 ? mv : this.aim);
+      this.rollDir.copy(mv.lengthSq() > 0 ? mv : this.aim).normalize();
       this.puff(this.player.x, this.player.y + 6);
+      if (test.cur) test.cur.rolls++;
     }
-    if (this.wantParry && this.parryCd <= 0 && this.rollT <= 0 && !busy) {
+    if (inp.parry && this.parryCd <= 0 && this.rollT <= 0 && !guarding && !rooted) {
       this.parryT = P.parryWindow;
       this.parryCd = P.parryCd;
+      if (test.cur) test.cur.parries++;
     }
-    if (this.wantAttack && this.attackCd <= 0 && this.rollT <= 0 && !busy) this.shoot();
+    if (inp.attack && this.attackCd <= 0 && this.rollT <= 0 && !guarding && !rooted) this.shoot();
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     if (this.rollT > 0) {
@@ -260,10 +315,9 @@ export class GameScene extends Phaser.Scene {
         const g = this.add.image(this.player.x, this.player.y, 'player').setFlipX(this.player.flipX).setAngle(this.player.angle).setAlpha(0.45).setTint(0x7fc8e8).setDepth(this.player.y - 1);
         this.tweens.add({ targets: g, alpha: 0, duration: 180, onComplete: () => g.destroy() });
       }
-    } else if (busy) body.setVelocity(0, 0);
+    } else if (rooted) body.setVelocity(0, 0);
     else body.setVelocity(mv.x * P.speed, mv.y * P.speed);
 
-    // 모습
     // 구르기: 구르는 방향으로 한 바퀴(360도) 회전
     if (this.rollT > 0) {
       const t = 1 - this.rollT / P.rollTime;
@@ -275,13 +329,24 @@ export class GameScene extends Phaser.Scene {
       .setPosition(this.player.x + this.aim.x * 6, this.player.y + 2 + this.aim.y * 5)
       .setRotation(this.aim.angle()).setFlipY(this.aim.x < 0)
       .setDepth(this.player.y + (this.aim.y < -0.3 ? -1 : 1));
+
     if (this.parryT > 0) this.player.setTintMode(Phaser.TintModes.FILL).setTint(0xbfe8ff);
     else this.player.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
-    this.player.setAlpha(this.invuln > 0 && this.rollT <= 0 ? (Math.floor(this.invuln * 20) % 2 ? 0.3 : 1) : 1);
+    this.player.setAlpha(this.invuln > 0 && this.rollT <= 0 && this.guardT <= 0 ? (Math.floor(this.invuln * 20) % 2 ? 0.3 : 1) : 1);
 
-    // 조준 표시
+    // 막는 중: 몸 주위 푸른 방패
+    if (this.guardT > 0) {
+      this.fx.lineStyle(2, 0x8fd8ff, 0.5 + 0.5 * Math.sin(this.time.now / 40));
+      this.fx.strokeCircle(this.player.x, this.player.y, 11);
+    }
+    // 패링 쿨타임 막대 (발밑)
+    if (this.parryCd > 0) {
+      this.fx.fillStyle(0x000000, 0.5).fillRect(this.player.x - 7, this.player.y + 10, 14, 2);
+      this.fx.fillStyle(0x8fd8ff, 1).fillRect(this.player.x - 7, this.player.y + 10, Math.round(14 * (1 - this.parryCd / P.parryCd)), 2);
+    }
+    // 조준점
     this.fx.fillStyle(0xffffff, 0.5);
-    this.fx.fillRect(Math.round(this.player.x + this.aim.x * 14) - 1, Math.round(this.player.y + this.aim.y * 14) - 1, 2, 2);
+    this.fx.fillRect(Math.round(this.player.x + this.aim.x * 18) - 1, Math.round(this.player.y + this.aim.y * 18) - 1, 2, 2);
   }
 
   private nearestEnemy() {
@@ -293,8 +358,10 @@ export class GameScene extends Phaser.Scene {
     return best;
   }
 
+  // ───────────── 사격 ─────────────
   private shoot() {
     this.attackCd = P.fireCd;
+    if (test.cur) test.cur.shots++;
     const tipX = this.player.x + this.aim.x * 13, tipY = this.player.y + 1 + this.aim.y * 11;
     const b = this.physics.add.image(tipX, tipY, 'bullet').setRotation(this.aim.angle()).setDepth(6000);
     b.body!.setSize(4, 4);
@@ -315,9 +382,10 @@ export class GameScene extends Phaser.Scene {
       for (const e of this.enemies) {
         const r = e.k === KINDS.brute ? 10 : 7;
         if (Phaser.Math.Distance.Between(b.x, b.y, e.s.x, e.s.y) > r) continue;
-        // 패링으로 경직된 적에게는 2배 피해
         const dir = (b.body!.velocity as V2).clone().normalize();
         this.bulletEnd(b);
+        if (test.cur) test.cur.shotHits++;
+        // 패링으로 경직된 적에게는 2배 피해
         this.damageEnemy(e, P.bulletDmg * (e.state === 'stun' ? 2 : 1), dir, 60);
         break;
       }
@@ -363,6 +431,7 @@ export class GameScene extends Phaser.Scene {
 
   private openDoor() {
     this.doorOpen = true;
+    if (test.cur) test.cur.roomTimes.push(Math.round(this.roomTime * 10) / 10);
     for (const d of this.doorTiles) d.setTexture('door_open');
     for (const b of this.doorBlock) b.destroy();
     hud.toast('방을 정리했다. 위쪽 문이 열렸다.');
@@ -444,16 +513,14 @@ export class GameScene extends Phaser.Scene {
   private drawTelegraph(e: Enemy, p: number) {
     const s = e.s;
     this.fx.fillStyle(0xff3030, 0.15 + 0.3 * p);
+    const ang = e.dir.angle();
     if (e.k === KINDS.imp) {
-      const len = 240 * e.k.attack;
-      const ang = e.dir.angle();
-      const w = 3;
+      const len = 240 * e.k.attack, w = 3;
       const nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
       const ex = s.x + e.dir.x * len, ey = s.y + e.dir.y * len;
       this.fx.fillTriangle(s.x + nx, s.y + ny, s.x - nx, s.y - ny, ex + nx, ey + ny);
       this.fx.fillTriangle(s.x - nx, s.y - ny, ex - nx, ey - ny, ex + nx, ey + ny);
     } else {
-      const ang = e.dir.angle();
       this.fx.slice(s.x, s.y + 4, 34, ang - 0.9, ang + 0.9);
       this.fx.fillPath();
     }
@@ -467,12 +534,19 @@ export class GameScene extends Phaser.Scene {
     if (d.length() < 36 && Math.abs(Phaser.Math.Angle.Wrap(d.angle() - e.dir.angle())) < 0.95) this.incoming(e);
   }
 
-  /** 적의 공격이 플레이어에게 닿았다 → 패링 / 회피 / 피격 판정 */
+  /** 적의 공격이 플레이어에게 닿았다 → 패링 / 막기 / 회피 / 피격 판정 */
   private incoming(e: Enemy) {
     if (this.dead) return;
     if (this.parryT > 0) return this.parrySuccess(e);
-    if (this.invuln > 0 || this.rollT > 0.03) return; // 구르기 무적
+    if (this.guardT > 0) return this.guardBlock(e);
+    if (this.rollT > 0.03) {
+      if (test.cur) test.cur.rollDodges++;
+      return; // 구르기 무적
+    }
+    if (this.invuln > 0) return;
     this.hp -= e.k.dmg;
+    this.lastHitBy = e.k.label;
+    if (test.cur) test.cur.hitsTaken[e.k.label] = (test.cur.hitsTaken[e.k.label] ?? 0) + 1;
     hud.setHp(this.hp, P.maxHp);
     this.invuln = P.hurtInvuln;
     this.cameras.main.shake(120, 0.008);
@@ -482,11 +556,8 @@ export class GameScene extends Phaser.Scene {
     if (this.hp <= 0) this.die();
   }
 
-  private parrySuccess(e: Enemy) {
-    this.parryT = 0;
-    this.parryMiss = 0;
-    this.parryCd = 0.15;
-    this.invuln = 0.25;
+  /** 적을 경직시키고 밀어낸다 (패링 성공, 막기 공통) */
+  private stunEnemy(e: Enemy) {
     e.state = 'stun';
     e.t = e.k.stun;
     e.mark?.destroy();
@@ -494,9 +565,15 @@ export class GameScene extends Phaser.Scene {
     const away = V(e.s.x - this.player.x, e.s.y - this.player.y).normalize();
     e.knockT = 0.12;
     e.s.setVelocity(away.x * 170, away.y * 170);
+  }
 
-    const sp = this.add.image((e.s.x + this.player.x) / 2, (e.s.y + this.player.y) / 2 - 4, 'spark').setDepth(6000).setScale(0.5);
-    this.tweens.add({ targets: sp, scale: 2, alpha: 0, angle: 45, duration: 220, onComplete: () => sp.destroy() });
+  private parrySuccess(e: Enemy) {
+    this.parryT = 0;
+    this.parryMiss = 0;
+    this.guardT = P.guardTime; // 이제 잠깐 동안 모든 공격을 막는다
+    if (test.cur) test.cur.parrySuccess++;
+    this.stunEnemy(e);
+    this.spark(e, 2);
     this.cameras.main.shake(70, 0.004);
     this.cameras.main.flash(50, 255, 255, 255);
     hud.toast('패링!');
@@ -505,14 +582,53 @@ export class GameScene extends Phaser.Scene {
     this.physics.pause();
   }
 
+  private guardBlock(e: Enemy) {
+    if (test.cur) test.cur.guardBlocks++;
+    this.stunEnemy(e);
+    this.spark(e, 1.3);
+    this.cameras.main.shake(40, 0.003);
+  }
+
+  private spark(e: Enemy, scale: number) {
+    const sp = this.add.image((e.s.x + this.player.x) / 2, (e.s.y + this.player.y) / 2 - 4, 'spark').setDepth(6000).setScale(0.5);
+    this.tweens.add({ targets: sp, scale, alpha: 0, angle: 45, duration: 220, onComplete: () => sp.destroy() });
+  }
+
   private die() {
     this.dead = true;
     this.player.setVelocity(0, 0).setAngle(90).setTint(0x888888);
+    this.gun.setVisible(false);
+    if (test.on) return this.endTestRun('death', this.lastHitBy);
     hud.showDeath(this.room);
+  }
+
+  // ───────────── 자동 테스트용 검사 ─────────────
+  private checkBugs() {
+    const p = this.player;
+    if (p.x < 0 || p.x > COLS * T || p.y < 0 || p.y > OY * 2 + ROWS * T) {
+      test.bug(`플레이어가 방 밖으로 나감 (방 ${this.room})`);
+      return this.endTestRun('timeout');
+    }
+    for (const e of this.enemies) {
+      const c = (e.s.body as Phaser.Physics.Arcade.Body).center;
+      e.inWallT = this.isWall(c.x, c.y) ? e.inWallT + 1 / 60 : 0;
+      if (e.inWallT > 1) test.bug(`적(${e.k.label})이 1초 넘게 벽 안에 끼임 (방 ${this.room})`);
+    }
+    if (!this.doorOpen && this.roomTime > test.roomTimeout) {
+      test.bug(`방 ${this.room}을 ${test.roomTimeout}초 안에 못 끝냄 (남은 적 ${this.enemies.length})`);
+      this.endTestRun('timeout');
+    }
+  }
+
+  private endTestRun(result: 'death' | 'timeout' | 'cleared', cause?: string) {
+    if (this.dead && result !== 'death') return;
+    this.dead = true;
+    if (test.endRun(result, cause)) this.restartRun();
   }
 
   restartRun() {
     hud.hideOverlay();
+    if (test.on) test.newRun();
     this.scene.restart({ room: 1, hp: P.maxHp });
   }
 }

@@ -7,6 +7,8 @@ const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 function canvas(scene: Phaser.Scene, key: string, w: number, h: number) {
   const tex = scene.textures.createCanvas(key, w, h)!;
+  // 화면 없는 자동 테스트에서는 GPU에 올리는 단계(refresh)를 건너뛴다
+  if (scene.game.config.renderType === Phaser.HEADLESS) tex.refresh = () => tex;
   return { tex, ctx: tex.getContext() };
 }
 

@@ -14,8 +14,8 @@
       #hp i { width: 14px; height: 14px; background: #3a2030; clip-path: polygon(50% 100%, 0 40%, 15% 8%, 50% 25%, 85% 8%, 100% 40%); }
       #hp i.on { background: #e8455a; }
       #top span { background: #0c0b12b0; padding: 3px 8px; border-radius: 6px; }
-      #auto { color: #7d7a8c; }
-      #auto.on { color: #1a1408; background: #e8c45a; }
+      #auto, #bot { color: #7d7a8c; }
+      #auto.on, #bot.on { color: #1a1408; background: #e8c45a; }
       #toasts { position: absolute; top: 42px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; }
       #toasts div { background: #0c0b12c0; padding: 4px 12px; border-radius: 6px; transition: opacity 0.4s; }
       #toasts div.out { opacity: 0; }
@@ -38,9 +38,10 @@
         <span id="room"></span>
         <span id="left"></span>
         <span id="auto">T 자동 조준</span>
+        <span id="bot">B 봇</span>
       </div>
       <div id="toasts"></div>
-      <div id="help"><span>WASD 이동 · 좌클릭/J 사격 · 우클릭/K 패링 · Space 구르기 · T 자동 조준</span></div>
+      <div id="help"><span>WASD 이동 · 좌클릭/J 사격 · 우클릭/K 패링 · Space 구르기 · T 자동 조준 · B 봇 구경</span></div>
       <div id="overlay">
         <div class="card">
           <h1 id="ovTitle">전투 프로토타입</h1>
@@ -48,9 +49,10 @@
           <table>
             <tr><td>WASD</td><td>이동</td></tr>
             <tr><td>좌클릭 / J</td><td>권총 사격, 초당 2발 (마우스 방향, 마우스가 없으면 이동 방향)</td></tr>
-            <tr><td>우클릭 / K</td><td>패링 (짧은 타이밍, 빗나가면 잠깐 경직)</td></tr>
+            <tr><td>우클릭 / K</td><td>패링 (쿨타임 1.6초). 성공하면 0.5초 동안 모든 공격을 막음, 막는 동안은 이동만 가능</td></tr>
             <tr><td>Space</td><td>구르기 (구르는 동안 무적)</td></tr>
-            <tr><td>T</td><td>자동 조준 + 자동 공격 (테스트용)</td></tr>
+            <tr><td>T</td><td>자동 조준 (가장 가까운 적을 조준, 사격은 직접)</td></tr>
+            <tr><td>B</td><td>봇 구경: 막무가내 → 초보 → 고수 → 끄기</td></tr>
           </table>
           <button id="ovBtn">시작</button>
         </div>

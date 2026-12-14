@@ -15,6 +15,10 @@ export const hud = {
   setLeft(n: number) {
     $('left').textContent = n > 0 ? `남은 적 ${n}` : '문이 열렸다';
   },
+  setBot(label: string | null) {
+    $('bot').textContent = label ? `봇: ${label}` : 'B 봇';
+    $('bot').classList.toggle('on', !!label);
+  },
   setAuto(on: boolean) {
     hud.auto = on;
     $('auto').classList.toggle('on', on);
