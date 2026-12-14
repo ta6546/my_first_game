@@ -102,6 +102,42 @@ export function makeArt(scene: Phaser.Scene) {
   pixel(scene, 'bullet', ['yyyy', 'yyyy'], { y: '#ffe680' });
   pixel(scene, 'muzzle', ['..w..', '.wyw.', 'wyyyw', '.wyw.', '..w..'], { w: '#fff4c0', y: '#ffd040' });
   pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });
+  // 근접 무기: 각목, 식칼 (오른쪽을 향한 모양)
+  pixel(scene, 'bat', ['hhhwwwwwwww', 'hhhwwwwwwwW', '...WWWWWWW.'], { h: '#5a3a22', w: '#b08850', W: '#8a6a3a' });
+  pixel(scene, 'knife', ['hhh.sssss.', 'hhhssssssS', '....SSSS..'], { h: '#3a2a20', s: '#e0e4ec', S: '#a0a8b8' });
+  // 거점: 게시판, 허수아비
+  pixel(scene, 'board', [
+    '.bbbbbbbbbbbbbb.',
+    'bppppppppppppppb',
+    'bpwwwp.pyyp.wwpb',
+    'bpwwwp.pyyp.wwpb',
+    'bp...pwwwwp....b',
+    'bpyy.pwwwwp.wwpb',
+    'bpyy.p....p.wwpb',
+    'bppppppppppppppb',
+    '.bbbbbbbbbbbbbb.',
+    '...bb......bb...',
+    '...bb......bb...',
+    '...bb......bb...',
+  ], { b: '#5a3a22', p: '#a07a4a', w: '#e8e4d8', y: '#e8c45a' });
+  pixel(scene, 'dummy', [
+    '....yyyy....',
+    '...yyyyyy...',
+    '...yxyyxy...',
+    '...yyyyyy...',
+    '....yyyy....',
+    '.....ww.....',
+    'wwwwwwwwwwww',
+    '..ccccccc...',
+    '..cyycyyc...',
+    '..ccccccc...',
+    '..cyyyyyc...',
+    '...ccccc....',
+    '.....ww.....',
+    '.....ww.....',
+    '.....ww.....',
+    '....wwww....',
+  ], { y: '#d8b860', x: '#3a2a20', w: '#7a5a32', c: '#a84040' });
 
   // 휘두르기 궤적: 초승달 모양
   {

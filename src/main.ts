@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameScene } from './scenes/GameScene';
 import { hud } from './hud';
 import { test } from './test';
+import './creator';
 
 // 640x360으로 그리고 정수배로 키운다 (720p = 2배, 1080p = 3배, 1440p = 4배)
 const game = new Phaser.Game({

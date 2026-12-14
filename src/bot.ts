@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
+import type { AltId } from './character';
 
 // 자동 플레이 봇. 사람 대신 "입력"을 만들어 낸다.
 // - random: 아무 키나 마구 누름 → 버그 찾기
 // - novice: 적을 쏘기만 하고 피하지 않음 → 기본 난이도 측정
-// - expert: 공격 직전에 패링, 패링이 쿨타임이면 구르기 → 허점 찾기
+// - expert: 공격 직전에 무기 기술(패링/밀치기)이나 구르기로 대응 → 허점 찾기
 
 export type BotKind = 'random' | 'novice' | 'expert';
 export const BOT_NAMES: Record<BotKind, string> = { random: '막무가내', novice: '초보', expert: '고수' };
@@ -15,7 +16,7 @@ export interface Input {
   mv: V2;
   aim: V2 | null; // null이면 조준을 바꾸지 않음
   attack: boolean;
-  parry: boolean;
+  alt: boolean; // 우클릭 무기 기술
   roll: boolean;
 }
 
@@ -24,7 +25,10 @@ export interface View {
   px: number;
   py: number;
   enemies: { x: number; y: number; state: string; t: number; dir: V2; kind: 'imp' | 'brute' }[];
-  parryReady: boolean;
+  alt: AltId;
+  altReady: boolean;
+  melee: boolean;
+  range: number;
   doorOpen: boolean;
   doorX: number;
   doorY: number;
@@ -32,7 +36,7 @@ export interface View {
 
 export class Bot {
   private t = 0;
-  private rnd: Input = { mv: V(), aim: V(1, 0), attack: false, parry: false, roll: false };
+  private rnd: Input = { mv: V(), aim: V(1, 0), attack: false, alt: false, roll: false };
   private strafe = 1;
   private strafeT = 0;
   private check = { x: 0, y: 0, t: 0 };
@@ -45,7 +49,7 @@ export class Bot {
   think(g: View, dt: number): Input {
     if (this.kind === 'random') return this.random(dt);
 
-    const inp: Input = { mv: V(), aim: null, attack: false, parry: false, roll: false };
+    const inp: Input = { mv: V(), aim: null, attack: false, alt: false, roll: false };
     const near = this.nearest(g);
 
     // 이동: 적과 적당한 거리를 유지하며 옆으로 돈다. 방이 비면 문으로 간다.
@@ -58,11 +62,18 @@ export class Bot {
         this.strafe = Math.random() < 0.5 ? -1 : 1;
         this.strafeT = 1.5 + Math.random();
       }
-      if (d > 100) inp.mv.copy(to);
-      else if (d < 60) inp.mv.copy(to).negate();
-      else inp.mv.set(-to.y * this.strafe, to.x * this.strafe);
+      if (g.melee) {
+        // 근접 무기: 붙어서 때린다
+        if (d > g.range * 0.7) inp.mv.copy(to);
+        inp.attack = d < g.range + 4;
+      } else {
+        // 총: 거리를 유지하며 옆으로 돌며 쏜다
+        if (d > 100) inp.mv.copy(to);
+        else if (d < 60) inp.mv.copy(to).negate();
+        else inp.mv.set(-to.y * this.strafe, to.x * this.strafe);
+        inp.attack = true;
+      }
       inp.aim = to.clone();
-      inp.attack = true;
       // 고수는 경직된 적을 먼저 노린다 (2배 피해)
       if (this.kind === 'expert') {
         const stunned = g.enemies.find((e) => e.state === 'stun' && Phaser.Math.Distance.Between(e.x, e.y, g.px, g.py) < 150);
@@ -91,7 +102,7 @@ export class Bot {
         contactIn = e.t;
       }
       if (contactIn > 0.12) continue;
-      if (g.parryReady) inp.parry = true;
+      if (g.altReady && (g.alt === 'parry' || (g.alt === 'push' && dist < 30))) inp.alt = true;
       else {
         inp.roll = true;
         inp.mv.set(-e.dir.y, e.dir.x);
@@ -128,12 +139,12 @@ export class Bot {
         mv: Math.random() < 0.15 ? V() : V(Math.cos(a), Math.sin(a)),
         aim: V(Math.cos(a * 1.7), Math.sin(a * 1.7)),
         attack: Math.random() < 0.4,
-        parry: Math.random() < 0.08,
+        alt: Math.random() < 0.08,
         roll: Math.random() < 0.08,
       };
       return this.rnd;
     }
-    return { ...this.rnd, parry: false, roll: false };
+    return { ...this.rnd, alt: false, roll: false };
   }
 
   private nearest(g: View) {

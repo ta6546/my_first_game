@@ -13,6 +13,7 @@ const RUNS = Number(process.argv[2] ?? 10);
 const ROOMS = 8;
 const PORT = 4174;
 const BOTS = { random: '막무가내', novice: '초보', expert: '고수' };
+const JOBS = { citizen: '시민(각목)', police: '경찰(권총)', chef: '요리사(식칼)' };
 const root = path.join(__dirname, '..');
 
 async function main() {
@@ -21,14 +22,15 @@ async function main() {
   const browser = await chromium.launch();
   const started = Date.now();
   try {
-    const all = await Promise.all(Object.keys(BOTS).map(async (bot) => {
+    const combos = Object.keys(JOBS).flatMap((job) => Object.keys(BOTS).map((bot) => ({ job, bot })));
+    const all = await Promise.all(combos.map(async ({ job, bot }) => {
       const page = await browser.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      await page.goto(`http://localhost:${PORT}/?test=${bot}&runs=${RUNS}&rooms=${ROOMS}`);
+      await page.goto(`http://localhost:${PORT}/?test=${bot}&runs=${RUNS}&rooms=${ROOMS}&job=${job}`);
       await page.waitForFunction(() => window.__test && window.__test.done, null, { timeout: 15 * 60 * 1000, polling: 500 });
       const results = await page.evaluate(() => window.__test.results);
-      return { bot, results, errors };
+      return { job, bot, results, errors };
     }));
     const secs = Math.round((Date.now() - started) / 1000);
     fs.mkdirSync(path.join(root, 'reports'), { recursive: true });
@@ -49,17 +51,17 @@ const f1 = (n) => Math.round(n * 10) / 10;
 function report(all, secs) {
   const L = [];
   L.push(`# 자동 테스트 보고서`, '');
-  L.push(`- 봇마다 ${RUNS}판, ${ROOMS}번 방까지 깨면 클리어. 걸린 시간 ${secs}초`, '');
+  L.push(`- 직업 × 봇마다 ${RUNS}판 (직업은 40대, 특성 없음), ${ROOMS}번 방까지 깨면 클리어. 걸린 시간 ${secs}초`, '');
   L.push('## 요약', '');
-  L.push('| 봇 | 평균 도달 방 | 최고 | 클리어 | 사망 | 막힘 | 명중률 | 패링 성공 | 막기 | 구르기 회피 | 끼임 |');
-  L.push('|---|---|---|---|---|---|---|---|---|---|---|');
-  for (const { bot, results: r } of all) {
+  L.push('| 직업 | 봇 | 평균 도달 방 | 최고 | 클리어 | 사망 | 막힘 | 명중률 | 기술 성공 | 막기 | 구르기 회피 | 끼임 |');
+  L.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const { job, bot, results: r } of all) {
     const sum = (k) => r.reduce((x, y) => x + y[k], 0);
-    L.push(`| ${BOTS[bot]} | ${f1(avg(r.map((x) => x.room)))} | ${Math.max(...r.map((x) => x.room))} | ${r.filter((x) => x.result === 'cleared').length} | ${r.filter((x) => x.result === 'death').length} | ${r.filter((x) => x.result === 'timeout').length} | ${pct(sum('shotHits'), sum('shots'))} | ${pct(sum('parrySuccess'), sum('parries'))} (${sum('parrySuccess')}/${sum('parries')}) | ${sum('guardBlocks')} | ${sum('rollDodges')} | ${sum('stuck')} |`);
+    L.push(`| ${JOBS[job]} | ${BOTS[bot]} | ${f1(avg(r.map((x) => x.room)))} | ${Math.max(...r.map((x) => x.room))} | ${r.filter((x) => x.result === 'cleared').length} | ${r.filter((x) => x.result === 'death').length} | ${r.filter((x) => x.result === 'timeout').length} | ${pct(sum('shotHits'), sum('shots'))} | ${pct(sum('parrySuccess'), sum('parries'))} (${sum('parrySuccess')}/${sum('parries')}) | ${sum('guardBlocks')} | ${sum('rollDodges')} | ${sum('stuck')} |`);
   }
-  L.push('', '## 봇별 상세', '');
-  for (const { bot, results: r, errors } of all) {
-    L.push(`### ${BOTS[bot]}`, '');
+  L.push('', '- 기술 성공 = 패링 성공 / 무기 기술 사용 횟수 (패링이 아닌 무기는 0)', '', '## 상세', '');
+  for (const { job, bot, results: r, errors } of all) {
+    L.push(`### ${JOBS[job]} · ${BOTS[bot]}`, '');
     const deaths = {};
     for (const x of r) if (x.result === 'death') deaths[`방 ${x.room}`] = (deaths[`방 ${x.room}`] ?? 0) + 1;
     const causes = {};
