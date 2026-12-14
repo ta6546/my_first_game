@@ -95,6 +95,11 @@ export function makeArt(scene: Phaser.Scene) {
     '....w....',
   ], { w: '#ffffff' });
   pixel(scene, 'bit', ['ww', 'ww'], { w: '#ffffff' });
+  // 권총 (오른쪽을 겨눈 모양), 총알, 총구 불꽃, 흙먼지
+  pixel(scene, 'gun', ['gggggg.', 'gGGGGGg', '.gg....', '.gg....'], { g: '#26262e', G: '#5c5c6a' });
+  pixel(scene, 'bullet', ['yyyy', 'yyyy'], { y: '#ffe680' });
+  pixel(scene, 'muzzle', ['..w..', '.wyw.', 'wyyyw', '.wyw.', '..w..'], { w: '#fff4c0', y: '#ffd040' });
+  pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });
 
   // 휘두르기 궤적: 초승달 모양
   {

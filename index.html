@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>My First Game</title>
-    <meta name="claude:search" content="A top-down pixel-art action roguelike prototype set in a modern world touched by the supernatural. A hooded survivor fights shadow imps and stone brutes in a walled room with a melee slash, a dodge roll and a timing-based parry; enemies flash and show red danger zones before attacking. Clear the room to open the door to the next one." />
+    <meta name="claude:search" content="A top-down pixel-art action roguelike prototype set in a modern world touched by the supernatural. A hooded survivor fights shadow imps and stone brutes in a walled room with a pistol, a dodge roll and a timing-based parry; enemies flash and show red danger zones before attacking. Clear the room to open the door to the next one." />
     <style>
       html, body { margin: 0; height: 100%; background: #0c0b12; overflow: hidden; font-family: system-ui, sans-serif; color: #e8e6f0; }
       #game { position: fixed; inset: 0; }
@@ -40,14 +40,14 @@
         <span id="auto">T 자동 조준</span>
       </div>
       <div id="toasts"></div>
-      <div id="help"><span>WASD 이동 · 좌클릭/J 공격 · 우클릭/K 패링 · Space 구르기 · T 자동 조준</span></div>
+      <div id="help"><span>WASD 이동 · 좌클릭/J 사격 · 우클릭/K 패링 · Space 구르기 · T 자동 조준</span></div>
       <div id="overlay">
         <div class="card">
           <h1 id="ovTitle">전투 프로토타입</h1>
           <p id="ovText">적이 <b>번쩍이며 빨간 범위를 보여 줄 때</b>가 공격 직전이에요. 그 순간 패링하면 적이 경직되고, 경직된 적에게는 2배 피해가 들어가요.</p>
           <table>
             <tr><td>WASD</td><td>이동</td></tr>
-            <tr><td>좌클릭 / J</td><td>공격 (마우스 방향, 마우스가 없으면 이동 방향)</td></tr>
+            <tr><td>좌클릭 / J</td><td>권총 사격, 초당 2발 (마우스 방향, 마우스가 없으면 이동 방향)</td></tr>
             <tr><td>우클릭 / K</td><td>패링 (짧은 타이밍, 빗나가면 잠깐 경직)</td></tr>
             <tr><td>Space</td><td>구르기 (구르는 동안 무적)</td></tr>
             <tr><td>T</td><td>자동 조준 + 자동 공격 (테스트용)</td></tr>

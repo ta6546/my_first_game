@@ -14,7 +14,8 @@ const V = (x = 0, y = 0) => new Phaser.Math.Vector2(x, y);
 const P = {
   speed: 110,
   maxHp: 6,
-  attackCd: 0.3, attackRange: 30, attackArc: 1.05, // 라디안 (±60도)
+  fireCd: 0.5, // 초당 2발
+  bulletSpeed: 320, bulletLife: 0.7, bulletDmg: 1, autoRange: 150,
   parryWindow: 0.2, parryCd: 0.55, parryMiss: 0.3, // 패링 실패 시 경직
   rollTime: 0.28, rollSpeed: 270, rollCd: 0.6,
   hurtInvuln: 0.9,
@@ -65,6 +66,8 @@ export class GameScene extends Phaser.Scene {
   private hitstop = 0;
   private dead = false;
   private ghostT = 0;
+  private gun!: Phaser.GameObjects.Image;
+  private bullets: Phaser.Physics.Arcade.Image[] = [];
 
   // 입력
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -80,7 +83,7 @@ export class GameScene extends Phaser.Scene {
     this.room = data.room ?? 1;
     this.hp = data.hp ?? P.maxHp;
     Object.assign(this, {
-      enemies: [], doorTiles: [], doorBlock: [], doorOpen: false, dead: false,
+      enemies: [], bullets: [], doorTiles: [], doorBlock: [], doorOpen: false, dead: false,
       attackCd: 0, parryT: 0, parryCd: 0, parryMiss: 0, rollT: 0, rollCd: 0, invuln: 0, hitstop: 0,
     });
   }
@@ -95,6 +98,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player = this.physics.add.sprite(COLS * T / 2, OY + (ROWS - 3) * T, 'player');
     this.player.body!.setSize(8, 6).setOffset(3, 9);
+    this.gun = this.add.image(0, 0, 'gun').setOrigin(0.2, 0.3);
     this.physics.add.collider(this.player, this.walls);
     // 2배 확대한 카메라가 플레이어를 부드럽게 따라간다 (방이 화면보다 크다)
     this.cameras.main.setZoom(2).setBounds(0, 0, COLS * T, OY * 2 + ROWS * T).startFollow(this.player, true, 0.15, 0.15);
@@ -195,6 +199,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.fx.clear();
     if (!this.dead) this.updatePlayer(dt);
+    this.updateBullets(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.player.setDepth(this.player.y);
     this.wantAttack = this.wantParry = this.wantRoll = false;
@@ -221,7 +226,7 @@ export class GameScene extends Phaser.Scene {
       const d = V(p.worldX - this.player.x, p.worldY - this.player.y);
       if (d.lengthSq() > 4) this.aim.copy(d.normalize());
     } else this.aim.copy(this.moveDir);
-    if (this.autoAim && near && Phaser.Math.Distance.Between(near.s.x, near.s.y, this.player.x, this.player.y) < P.attackRange) this.wantAttack = true;
+    if (this.autoAim && near && Phaser.Math.Distance.Between(near.s.x, near.s.y, this.player.x, this.player.y) < P.autoRange) this.wantAttack = true;
 
     this.attackCd -= dt; this.parryCd -= dt; this.rollCd -= dt; this.invuln -= dt;
 
@@ -236,29 +241,40 @@ export class GameScene extends Phaser.Scene {
       this.rollT = P.rollTime;
       this.rollCd = P.rollCd;
       this.rollDir.copy(mv.lengthSq() > 0 ? mv : this.aim);
+      this.puff(this.player.x, this.player.y + 6);
     }
     if (this.wantParry && this.parryCd <= 0 && this.rollT <= 0 && !busy) {
       this.parryT = P.parryWindow;
       this.parryCd = P.parryCd;
     }
-    if (this.wantAttack && this.attackCd <= 0 && this.rollT <= 0 && !busy) this.attack();
+    if (this.wantAttack && this.attackCd <= 0 && this.rollT <= 0 && !busy) this.shoot();
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     if (this.rollT > 0) {
       this.rollT -= dt;
+      if (this.rollT <= 0) this.puff(this.player.x, this.player.y + 6);
       body.setVelocity(this.rollDir.x * P.rollSpeed, this.rollDir.y * P.rollSpeed);
       this.ghostT -= dt;
       if (this.ghostT <= 0) {
         this.ghostT = 0.035;
-        const g = this.add.image(this.player.x, this.player.y, 'player').setFlipX(this.player.flipX).setAlpha(0.45).setTint(0x7fc8e8).setDepth(this.player.y - 1);
+        const g = this.add.image(this.player.x, this.player.y, 'player').setFlipX(this.player.flipX).setAngle(this.player.angle).setAlpha(0.45).setTint(0x7fc8e8).setDepth(this.player.y - 1);
         this.tweens.add({ targets: g, alpha: 0, duration: 180, onComplete: () => g.destroy() });
       }
     } else if (busy) body.setVelocity(0, 0);
     else body.setVelocity(mv.x * P.speed, mv.y * P.speed);
 
     // 모습
-    this.player.setFlipX(this.aim.x < 0);
-    this.player.setScale(this.rollT > 0 ? 1.15 : 1, this.rollT > 0 ? 0.8 : 1);
+    // 구르기: 구르는 방향으로 한 바퀴(360도) 회전
+    if (this.rollT > 0) {
+      const t = 1 - this.rollT / P.rollTime;
+      this.player.setFlipX(this.rollDir.x < 0).setAngle(t * 360 * (this.rollDir.x < 0 ? -1 : 1));
+    } else this.player.setFlipX(this.aim.x < 0).setAngle(0);
+
+    // 총: 조준 방향으로 들고 있다. 위를 겨누면 몸 뒤에 가려진다
+    this.gun.setVisible(this.rollT <= 0)
+      .setPosition(this.player.x + this.aim.x * 6, this.player.y + 2 + this.aim.y * 5)
+      .setRotation(this.aim.angle()).setFlipY(this.aim.x < 0)
+      .setDepth(this.player.y + (this.aim.y < -0.3 ? -1 : 1));
     if (this.parryT > 0) this.player.setTintMode(Phaser.TintModes.FILL).setTint(0xbfe8ff);
     else this.player.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
     this.player.setAlpha(this.invuln > 0 && this.rollT <= 0 ? (Math.floor(this.invuln * 20) % 2 ? 0.3 : 1) : 1);
@@ -277,26 +293,58 @@ export class GameScene extends Phaser.Scene {
     return best;
   }
 
-  private attack() {
-    this.attackCd = P.attackCd;
-    const ang = this.aim.angle();
-    const slash = this.add.image(this.player.x, this.player.y, 'slash').setOrigin(4 / 34, 0.5).setRotation(ang).setDepth(this.player.y + 20);
-    this.tweens.add({ targets: slash, alpha: 0, duration: 130, onComplete: () => slash.destroy() });
+  private shoot() {
+    this.attackCd = P.fireCd;
+    const tipX = this.player.x + this.aim.x * 13, tipY = this.player.y + 1 + this.aim.y * 11;
+    const b = this.physics.add.image(tipX, tipY, 'bullet').setRotation(this.aim.angle()).setDepth(6000);
+    b.body!.setSize(4, 4);
+    b.setVelocity(this.aim.x * P.bulletSpeed, this.aim.y * P.bulletSpeed);
+    b.setData('life', P.bulletLife);
+    this.physics.add.collider(b, this.walls, () => this.bulletEnd(b));
+    this.bullets.push(b);
+    const m = this.add.image(tipX, tipY, 'muzzle').setDepth(6001);
+    this.tweens.add({ targets: m, alpha: 0, scale: 1.6, duration: 70, onComplete: () => m.destroy() });
+    this.cameras.main.shake(30, 0.0015);
+  }
 
-    for (const e of this.enemies) {
-      const d = V(e.s.x - this.player.x, e.s.y - this.player.y);
-      if (d.length() > P.attackRange + 4) continue;
-      if (Math.abs(Phaser.Math.Angle.Wrap(d.angle() - ang)) > P.attackArc) continue;
-      // 패링으로 경직된 적에게는 2배 피해
-      this.damageEnemy(e, e.state === 'stun' ? 2 : 1, d.normalize());
+  private updateBullets(dt: number) {
+    for (const b of [...this.bullets]) {
+      const life = b.getData('life') - dt;
+      b.setData('life', life);
+      if (life <= 0) { this.bulletEnd(b); continue; }
+      for (const e of this.enemies) {
+        const r = e.k === KINDS.brute ? 10 : 7;
+        if (Phaser.Math.Distance.Between(b.x, b.y, e.s.x, e.s.y) > r) continue;
+        // 패링으로 경직된 적에게는 2배 피해
+        const dir = (b.body!.velocity as V2).clone().normalize();
+        this.bulletEnd(b);
+        this.damageEnemy(e, P.bulletDmg * (e.state === 'stun' ? 2 : 1), dir, 60);
+        break;
+      }
     }
   }
 
-  private damageEnemy(e: Enemy, dmg: number, dir: V2) {
+  private bulletEnd(b: Phaser.Physics.Arcade.Image) {
+    if (!b.active) return;
+    const i = this.bullets.indexOf(b);
+    if (i >= 0) this.bullets.splice(i, 1);
+    const sp = this.add.image(b.x, b.y, 'bit').setTint(0xffe680).setDepth(6000);
+    this.tweens.add({ targets: sp, alpha: 0, scale: 2, duration: 100, onComplete: () => sp.destroy() });
+    b.destroy();
+  }
+
+  private puff(x: number, y: number) {
+    for (let i = 0; i < 4; i++) {
+      const d = this.add.image(x + (Math.random() - 0.5) * 8, y, 'dust').setAlpha(0.8).setDepth(y - 1);
+      this.tweens.add({ targets: d, y: y - 4 - Math.random() * 4, x: d.x + (Math.random() - 0.5) * 8, alpha: 0, duration: 300, onComplete: () => d.destroy() });
+    }
+  }
+
+  private damageEnemy(e: Enemy, dmg: number, dir: V2, knock = 140) {
     e.hp -= dmg;
     e.flashT = 0.1;
     e.knockT = 0.1;
-    e.s.setVelocity(dir.x * 140, dir.y * 140);
+    e.s.setVelocity(dir.x * knock, dir.y * knock);
     if (e.hp <= 0) this.killEnemy(e);
   }
 
