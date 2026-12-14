@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Controls, MODES } from './controls';
-import { playerSprite, zombieSprite } from './textures';
+import { Controls } from './controls';
+import { DepthBlur } from './post';
+import { playerBackSprite, zombieSprite } from './textures';
 import { billboard, buildWorld, MAP_HALF, pushOut } from './world';
 
 // ───────────── 기본 설정 ─────────────
@@ -17,10 +18,11 @@ app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const NIGHT = new THREE.Color('#0b0f18');
 scene.background = NIGHT;
-scene.fog = new THREE.Fog(NIGHT, 16, 38);
+scene.fog = new THREE.Fog(NIGHT, 14, 50);
 
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
 const controls = new Controls(renderer.domElement);
+const blur = new DepthBlur(renderer);
 
 function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -64,7 +66,7 @@ function blobShadow() {
 const player = {
   pos: new THREE.Vector3(0, 0, 3),
   facing: new THREE.Vector3(0, 0, -1),
-  mesh: billboard(playerSprite(), 1.75),
+  mesh: billboard(playerBackSprite(), 1.75),
   shadow: blobShadow(),
   hp: 100,
   cooldown: 0,
@@ -166,16 +168,11 @@ function log(text: string) {
   setTimeout(() => d.remove(), 4200);
 }
 
-const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('#modes button')];
-modeButtons.forEach((b) => b.addEventListener('click', () => controls.setMode(Number(b.dataset.mode))));
-controls.onModeChange = (m) => {
-  modeButtons.forEach((b, i) => b.classList.toggle('on', i === m));
-  $('modeDesc').innerHTML = MODES[m].desc;
-  $('edgeL').style.display = $('edgeR').style.display = m === 1 ? 'block' : 'none';
-  $('cross').style.display = m === 2 ? 'block' : 'none';
-  log(`조작 방식: ${MODES[m].name}`);
-};
-controls.setMode(0);
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyB' || e.repeat) return;
+  blur.enabled = !blur.enabled;
+  log(`거리 흐림 ${blur.enabled ? '켜짐' : '꺼짐'}`);
+});
 
 let running = false;
 const overlay = $('overlay');
@@ -207,8 +204,6 @@ function die() {
 
 // ───────────── 마우스가 가리키는 곳 ─────────────
 const raycaster = new THREE.Raycaster();
-const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const cursorPoint = new THREE.Vector3();
 let hoveredCrate: (typeof world.crates)[number] | null = null;
 
 const LOOT = ['통조림 콩', '붕대', '생수 한 병', '건전지', '진통제', '초코바'];
@@ -241,39 +236,29 @@ function update(dt: number) {
     pushOut(player.pos, PLAYER_R, world.obstacles);
   }
 
-  // 바라보는 방향: 커서 쪽 (마우스 고정 방식은 화면 정면)
+  // 바라보는 방향 = 카메라 방향 (Q/E). 마우스는 가리킨 상자를 고르는 데만 쓴다.
+  player.facing.copy(fwd);
   hoveredCrate = null;
-  if (controls.mode === 2) {
-    player.facing.copy(fwd);
-  } else {
-    raycaster.setFromCamera(controls.ndc, camera);
-    if (raycaster.ray.intersectPlane(groundPlane, cursorPoint)) {
-      const d = tmp.subVectors(cursorPoint, player.pos).setY(0);
-      if (d.lengthSq() > 0.09) player.facing.copy(d.normalize());
-    }
-    const hit = raycaster.intersectObjects(world.crates.map((c) => c.mesh))[0];
-    if (hit) hoveredCrate = world.crates.find((c) => c.mesh === hit.object) ?? null;
-  }
+  raycaster.setFromCamera(controls.ndc, camera);
+  const hit = raycaster.intersectObjects(world.crates.map((c) => c.mesh))[0];
+  if (hit) hoveredCrate = world.crates.find((c) => c.mesh === hit.object) ?? null;
+  const reach = (c: (typeof world.crates)[number]) => c.mesh.position.distanceTo(player.pos) < 2.4;
   for (const c of world.crates) c.mat.emissive.set(c === hoveredCrate && !c.searched ? '#4a3a18' : '#000000');
-  renderer.domElement.style.cursor = hoveredCrate && hoveredCrate.mesh.position.distanceTo(player.pos) < 2.4 ? 'pointer' : 'crosshair';
+  renderer.domElement.style.cursor = hoveredCrate && reach(hoveredCrate) ? 'pointer' : 'default';
 
-  // 공격 / 수색
+  // 공격(좌클릭/Space) / 수색(상자 클릭/F)
   player.cooldown -= dt;
-  if (controls.attackPressed && player.cooldown <= 0) {
-    let target = hoveredCrate && hoveredCrate.mesh.position.distanceTo(player.pos) < 2.4 ? hoveredCrate : null;
-    if (controls.mode === 2)
-      target = world.crates.find((c) => {
-        const d = tmp.subVectors(c.mesh.position, player.pos).setY(0);
-        return d.length() < 2.2 && d.normalize().dot(player.facing) > 0.6;
-      }) ?? null;
-    if (target) searchCrate(target);
-    else swing();
+  if (controls.clickPressed && hoveredCrate && reach(hoveredCrate)) searchCrate(hoveredCrate);
+  else if ((controls.clickPressed || controls.attackPressed) && player.cooldown <= 0) swing();
+  if (controls.searchPressed) {
+    const front = world.crates.find((c) => {
+      const d = tmp.subVectors(c.mesh.position, player.pos).setY(0);
+      return d.length() < 2.2 && d.normalize().dot(player.facing) > 0.5;
+    });
+    if (front) searchCrate(front);
+    else log('앞에 뒤질 만한 것이 없다.');
   }
-  controls.attackPressed = false;
-  if (controls.rightTap) {
-    log('(우클릭: 나중에 "열기 / 부수기" 같은 메뉴가 뜰 자리)');
-    controls.rightTap = false;
-  }
+  controls.clickPressed = controls.attackPressed = controls.searchPressed = false;
 
   updateZombies(dt);
   if (player.hp <= 0 && !player.dead) die();
@@ -363,24 +348,20 @@ function updateZombies(dt: number) {
 
 // ───────────── 화면 그리기 준비 ─────────────
 const head = new THREE.Vector3();
-const crossEl = $('cross');
 
 function syncScene() {
   player.mesh.position.copy(player.pos);
-  player.mesh.scale.x = player.facing.dot(rgt) < 0 ? -1 : 1;
   player.shadow.position.set(player.pos.x, 0.03, player.pos.z);
 
   head.set(player.pos.x, 1, player.pos.z);
-  controls.placeCamera(camera, head);
-  const fog = scene.fog as THREE.Fog;
-  fog.near = controls.zoom + 4;
-  fog.far = controls.zoom + 26;
+  controls.placeCamera(camera, player.pos);
 
   // 2D 그림이 항상 카메라를 향하게
   for (const b of world.billboards) b.quaternion.copy(camera.quaternion);
 
-  moon.position.set(player.pos.x + 18, 30, player.pos.z + 8);
-  moon.target.position.copy(player.pos);
+  // 달빛 그림자는 눈앞 넓은 범위에 생기도록 플레이어보다 앞쪽을 중심으로 잡는다
+  moon.target.position.copy(player.pos).addScaledVector(fwd, 14);
+  moon.position.copy(moon.target.position).add(tmp.set(18, 30, 8));
   flashlight.position.set(player.pos.x, 1.3, player.pos.z).addScaledVector(player.facing, 0.3);
   flashlight.target.position.copy(player.pos).addScaledVector(player.facing, 6);
   lantern.position.set(player.pos.x, 1.8, player.pos.z);
@@ -401,13 +382,6 @@ function syncScene() {
     }
   }
 
-  // 마우스 고정 방식의 조준점
-  if (controls.mode === 2) {
-    const aim = tmp.copy(player.pos).addScaledVector(player.facing, 3.5).setY(0.8).project(camera);
-    crossEl.style.left = `${((aim.x + 1) / 2) * window.innerWidth}px`;
-    crossEl.style.top = `${((1 - aim.y) / 2) * window.innerHeight}px`;
-  }
-
   ($('hp') as HTMLElement).style.width = `${Math.max(0, player.hp)}%`;
   $('kills').textContent = String(player.kills);
   $('items').textContent = String(player.items);
@@ -423,10 +397,12 @@ function frame() {
     controls.right(rgt);
   }
   syncScene();
-  renderer.render(scene, camera);
+  // 플레이어 조금 뒤까지는 선명하고, 그 너머는 점점 뭉개진다
+  blur.setFocus(camera.position.distanceTo(player.pos) + 5, 22);
+  blur.render(scene, camera);
   requestAnimationFrame(frame);
 }
 frame();
 
 // 자동 테스트용 (브라우저 콘솔에서 상태 확인)
-(window as unknown as { game: unknown }).game = { player, zombies, controls };
+(window as unknown as { game: unknown }).game = { player, zombies, controls, blur };

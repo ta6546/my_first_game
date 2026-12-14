@@ -136,6 +136,35 @@ export function playerSprite() {
   );
 }
 
+/** 등 뒤에서 본 플레이어 (가방을 멘 뒷모습) */
+export function playerBackSprite() {
+  return pixelArt(
+    [
+      '......hhhh......',
+      '.....hhhhhh.....',
+      '.....hhhhhh.....',
+      '.....hhhhhh.....',
+      '.....shhhhs.....',
+      '......ssss......',
+      '....jjjjjjjj....',
+      '...jjkkkkkkjj...',
+      '...jjkKKKKkjj...',
+      '..wjjkKkkKkjj...',
+      '..wjjkkkkkkjj...',
+      '..wss.kkkk.ss...',
+      '..w...JJJJ......',
+      '..w..pppppp.....',
+      '.....pp..pp.....',
+      '.....pp..pp.....',
+      '.....pp..pp.....',
+      '.....pp..pp.....',
+      '.....bb..bb.....',
+      '....bbb..bbb....',
+    ],
+    { h: '#3b2a1e', s: '#d0a47a', j: '#3a6ea5', J: '#2a4f78', k: '#6b5235', K: '#54401f', p: '#2b2b33', b: '#16161a', w: '#9a7a46' },
+  );
+}
+
 export function zombieSprite() {
   return pixelArt(
     [
