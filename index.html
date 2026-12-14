@@ -4,14 +4,63 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>My First Game</title>
-    <meta name="claude:search" content="A 2D game prototype built with Phaser, played in the browser with a keyboard. A small square moves around a dark screen with arrow keys or WASD. Work-in-progress indie PC game test build." />
+    <meta name="claude:search" content="A camera test demo for a 2.5D zombie survival game: pixel-art survivor and zombie sprites stand in a small low-poly town at night, seen from a fixed tilted angle. The player walks with WASD, swings a bat, searches crates and rotates the camera three different ways to compare control schemes. Similar to Don't Starve or Ragnarok Online style rotating quarter view." />
     <style>
-      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-      #game { width: 100%; height: 100%; }
+      html, body { margin: 0; height: 100%; background: #0b0f18; overflow: hidden; font-family: system-ui, sans-serif; color: #e8ecf4; }
+      #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #hud { position: fixed; inset: 0; pointer-events: none; }
+      #modes { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+      #modes .row { display: flex; gap: 6px; flex-wrap: wrap; }
+      #modes button { pointer-events: auto; font: inherit; font-size: 14px; padding: 8px 12px; min-height: 40px; border-radius: 8px; border: 1px solid #3a4560; background: #151c2bcc; color: #c9d2e6; cursor: pointer; }
+      #modes button.on { background: #d9a440; border-color: #d9a440; color: #1a1408; font-weight: 700; }
+      #modeDesc { font-size: 13px; line-height: 1.45; background: #0b0f18b3; padding: 8px 10px; border-radius: 8px; color: #b8c2d8; }
+      #status { position: absolute; top: 12px; right: 12px; width: 200px; background: #0b0f18b3; padding: 10px; border-radius: 8px; font-size: 13px; }
+      #hpbar { height: 10px; background: #2a1414; border-radius: 5px; overflow: hidden; margin: 4px 0 8px; }
+      #hp { height: 100%; width: 100%; background: #c83a3a; }
+      #log { position: absolute; left: 12px; bottom: 56px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+      #log div { background: #0b0f18b3; padding: 4px 8px; border-radius: 6px; transition: opacity 0.6s; }
+      #help { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 13px; color: #9aa6c0; }
+      #help span { background: #0b0f18b3; padding: 6px 10px; border-radius: 8px; }
+      #cross { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid #f0d080; border-radius: 50%; display: none; }
+      .edge { position: absolute; top: 0; bottom: 0; width: 6%; display: none; }
+      #edgeL { left: 0; background: linear-gradient(90deg, #d9a44033, transparent); }
+      #edgeR { right: 0; background: linear-gradient(-90deg, #d9a44033, transparent); }
+      #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #05080ecc; pointer-events: auto; }
+      #overlay .card { max-width: 440px; margin: 16px; padding: 24px; background: #121929; border-radius: 12px; text-align: center; line-height: 1.6; }
+      #overlay h1 { margin: 0 0 8px; font-size: 28px; color: #f0d080; }
+      #overlay p { margin: 0 0 16px; color: #b8c2d8; font-size: 15px; }
+      #overlay button { font: inherit; font-size: 16px; padding: 10px 28px; border-radius: 8px; border: 0; background: #d9a440; color: #1a1408; font-weight: 700; cursor: pointer; }
     </style>
   </head>
   <body>
-    <div id="game"></div>
+    <div id="app"></div>
+    <div id="hud">
+      <div class="edge" id="edgeL"></div>
+      <div class="edge" id="edgeR"></div>
+      <div id="cross"></div>
+      <div id="modes">
+        <div class="row">
+          <button data-mode="0">1 드래그 회전</button>
+          <button data-mode="1">2 가장자리 회전</button>
+          <button data-mode="2">3 마우스 고정</button>
+        </div>
+        <div id="modeDesc"></div>
+      </div>
+      <div id="status">
+        체력
+        <div id="hpbar"><div id="hp"></div></div>
+        처치: <b id="kills">0</b> · 찾은 물건: <b id="items">0</b>
+      </div>
+      <div id="log"></div>
+      <div id="help"><span>WASD 이동 · Shift 달리기 · Q/E 회전 · 휠 확대/축소 · 좌클릭 공격/상자 수색</span></div>
+      <div id="overlay">
+        <div class="card">
+          <h1>시점 테스트</h1>
+          <p>세 가지 카메라 조작 방식을 1/2/3 키나 왼쪽 위 버튼으로 바꿔 가며 비교해 보세요.<br />Q/E 회전은 모든 방식에서 됩니다.</p>
+          <button id="start">시작</button>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

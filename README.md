@@ -1,9 +1,10 @@
 # My First Game
 
-PC(Steam) 출시를 목표로 하는 2D 게임.
+PC(Steam) 출시를 목표로 하는 좀비 생존 게임.
+3D 세계에 2D 픽셀 그림 캐릭터를 세운 2.5D 쿼터뷰이고, 카메라는 위아래 각도가 고정된 채 좌우로만 돈다.
 
 ## 기술 스택
-- **Phaser 4**: 2D 게임 엔진 (웹 기술 기반)
+- **Three.js**: 3D 렌더링 (웹 기술 기반). 캐릭터, 나무는 2D 그림(빌보드), 건물, 차는 단순한 3D 도형
 - **TypeScript**: 오류를 미리 잡아 주는 JavaScript
 - **Vite**: 개발 서버와 빌드 도구
 - **Electron + steamworks.js** (출시 단계에서 추가 예정): 게임을 Windows/Mac/Linux 실행 파일로 감싸고 Steam 업적, 클라우드 세이브 등을 연동
@@ -21,9 +22,10 @@ npm run dev     # 개발 서버 실행 → 브라우저에서 http://localhost:5
 ## 폴더 구조
 ```
 src/
-  main.ts          게임 시작점 (해상도, 물리엔진, 장면 등록)
-  config.ts        공통 설정값
-  scenes/          게임 화면(장면)들
+  main.ts          게임 시작점, 조명, 플레이어, 좀비, HUD, 매 프레임 갱신
+  controls.ts      키보드/마우스 입력과 카메라 조작 방식 (드래그/가장자리/마우스 고정)
+  world.ts         맵 (도로, 집, 차, 나무, 상자)과 충돌 처리
+  textures.ts      코드로 그린 픽셀 아트와 텍스처
 public/            이미지, 사운드 등 에셋
 ```
 
