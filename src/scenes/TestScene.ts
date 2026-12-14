@@ -23,6 +23,13 @@ export class TestScene extends Phaser.Scene {
         color: '#a0a4c0',
       })
       .setOrigin(0.5);
+    this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT - 50, '키보드가 안 먹히면 게임 화면을 한 번 탭/클릭하세요', {
+        fontFamily: 'sans-serif',
+        fontSize: '16px',
+        color: '#6a6e88',
+      })
+      .setOrigin(0.5);
 
     this.player = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 40, 40, 0x6cf0a0);
 
@@ -32,9 +39,14 @@ export class TestScene extends Phaser.Scene {
       w: 'W', a: 'A', s: 'S', d: 'D',
     }) as typeof this.keys;
 
+    // 전체화면은 브라우저/기기에 따라 거부될 수 있으므로 실패해도 게임이 멈추지 않게 한다.
     kb.on('keydown-F', () => {
-      if (this.scale.isFullscreen) this.scale.stopFullscreen();
-      else this.scale.startFullscreen();
+      try {
+        if (this.scale.isFullscreen) this.scale.stopFullscreen();
+        else this.scale.startFullscreen();
+      } catch {
+        /* 전체화면 미지원 환경 */
+      }
     });
   }
 
