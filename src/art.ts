@@ -83,6 +83,32 @@ export function makeArt(scene: Phaser.Scene) {
     '....GGGG....GGGG....',
   ], { g: '#6b6478', G: '#4a4456', e: '#ffcc33', m: '#2a1f2a', c: '#b45cff', h: '#7d7690' });
 
+  // 문지기: 1층 보스. 탑이 만들어 낸 돌 경비병, 가슴에 균열이 빛난다
+  pixel(scene, 'boss', [
+    '........GGGGGGGG........',
+    '.......GggggggggG.......',
+    '......GggeeggeeggG......',
+    '......GgggggggggggG.....',
+    '.......GgmmmmmmgG.......',
+    '....GGGGggggggggGGGG....',
+    '..GGggggggggggggggggGG..',
+    '.GgggGggggccggggGggggG..',
+    'GgggGGgggcCCcgggGGgggG..',
+    'GggGGgggcCwwCcgggGGggG..',
+    'GggG.GgggcCCcgggG.GggG..',
+    'hhh..GggggccggggG..hhh..',
+    'hhh..GgggggggggggG.hhh..',
+    'hh...GggggggggggG...hh..',
+    '.....GGggggggggGG.......',
+    '......GggG..GggG........',
+    '......GggG..GggG........',
+    '......GggG..GggG........',
+    '.....GGGGG..GGGGG.......',
+  ], { g: '#5c566c', G: '#38334a', e: '#ff5ad8', m: '#1a1422', c: '#9b4dff', C: '#c88cff', w: '#ffffff', h: '#8a849c' });
+  // 문 위 보상 아이콘
+  pixel(scene, 'i_heal', ['..www..', '..wrw..', 'wwwrwww', 'wrrrrrw', 'wwwrwww', '..wrw..', '..www..'], { w: '#f0ece0', r: '#e04848' });
+  pixel(scene, 'i_maxhp', ['.rr.rr.', 'rrrrrrr', 'rrrwrrr', 'rrwwwrr', '.rrwrr.', '..rrr..', '...r...'], { r: '#e04848', w: '#ffffff' });
+
   pixel(scene, 'alert', ['.rr.', '.rr.', '.rr.', '.rr.', '....', '.rr.'], { r: '#ff4040' });
   pixel(scene, 'star', ['..y..', '.yyy.', 'yyyyy', '.yyy.', '..y..'], { y: '#ffe680' });
   pixel(scene, 'spark', [

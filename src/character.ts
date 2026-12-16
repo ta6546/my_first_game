@@ -60,11 +60,11 @@ export function pointsLeft(c: Character) {
 }
 
 /** 캐릭터 조합으로 실제 능력치를 계산한다 */
-export function statsOf(c: Character) {
+export function statsOf(c: Character, weaponId: WeaponId = JOBS[c.job].weapon) {
   const has = (t: TraitId) => c.traits.includes(t);
-  const weapon = { ...WEAPONS[JOBS[c.job].weapon] };
-  if (c.job === 'police') weapon.cd *= 0.9;
-  if (c.job === 'chef') weapon.cd *= 0.85;
+  const weapon = { ...WEAPONS[weaponId] };
+  if (c.job === 'police' && weapon.type === 'gun') weapon.cd *= 0.9;
+  if (c.job === 'chef' && weapon.type === 'melee') weapon.cd *= 0.85;
   return {
     weapon,
     maxHp: 6 + AGES[c.age].maxHp + (has('tough') ? 1 : 0) - (has('frail') ? 1 : 0),

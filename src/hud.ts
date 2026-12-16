@@ -10,8 +10,14 @@ export const hud = {
   setHp(hp: number, max: number) {
     $('hp').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < hp ? 'on' : ''}"></i>`).join('');
   },
-  setRoom(n: number) {
-    $('room').textContent = n > 0 ? `방 ${n}` : '거점';
+  setRoom(n: number, boss = false) {
+    $('room').textContent = n <= 0 ? '거점' : boss ? '1층 · 보스' : `1층 · 방 ${n}`;
+  },
+  setBoss(name: string | null, ratio = 1) {
+    $('boss').style.display = name ? 'flex' : 'none';
+    if (!name) return;
+    $('bossName').textContent = name;
+    ($('bossBar').firstElementChild as HTMLElement).style.width = `${Math.max(0, ratio) * 100}%`;
   },
   setLeft(n: number) {
     $('left').textContent = n > 0 ? `남은 적 ${n}` : '문이 열렸다';
@@ -40,11 +46,13 @@ export const hud = {
     setTimeout(() => d.classList.add('out'), 1200);
     setTimeout(() => d.remove(), 1700);
   },
-  showDeath(room: number) {
-    $('ovTitle').textContent = '사망';
-    $('ovText').textContent = `방 ${room}에서 쓰러졌다. 부활은 없다. 거점에서 새 사람으로 다시 도전한다.`;
+  /** 한 판이 끝났다 (죽음 또는 클리어). 버튼이나 R로 거점에 돌아간다 */
+  showEnd(title: string, text: string) {
+    $('ovTitle').textContent = title;
+    $('ovText').innerHTML = text;
     $('ovHelp').style.display = 'none';
     $('ovBtn').textContent = '거점으로 (R)';
+    $('overlay').dataset.end = '1';
     $('overlay').style.display = 'flex';
   },
   hideOverlay() {
@@ -54,6 +62,9 @@ export const hud = {
 
 $('ovBtn').addEventListener('click', () => {
   hud.hideOverlay();
-  if ($('ovTitle').textContent === '사망') hud.onRestart();
+  if ($('overlay').dataset.end) {
+    delete $('overlay').dataset.end;
+    hud.onRestart();
+  }
   hud.started = true;
 });

@@ -20,6 +20,10 @@
       #toasts { position: absolute; top: 42px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; }
       #toasts div { background: #0c0b12c0; padding: 4px 12px; border-radius: 6px; transition: opacity 0.4s; }
       #toasts div.out { opacity: 0; }
+      #boss { position: absolute; top: 44px; left: 0; right: 0; margin: auto; width: 360px; display: none; flex-direction: column; align-items: center; gap: 4px; }
+      #bossName { color: #e8c45a; font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px #000; }
+      #bossBar { width: 100%; height: 8px; background: #000a; border: 1px solid #c88cff88; border-radius: 4px; overflow: hidden; }
+      #bossBar i { display: block; height: 100%; width: 100%; background: linear-gradient(#c88cff, #7a3ad0); transition: width .15s; }
       #prompt { position: absolute; bottom: 44px; left: 0; right: 0; margin: auto; width: max-content; background: #e8c45a; color: #1a1408; font-weight: 700; padding: 6px 14px; border-radius: 8px; display: none; }
       #help { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: #a8a4b8; }
       #help span { background: #0c0b12b0; padding: 4px 10px; border-radius: 6px; }
@@ -59,20 +63,21 @@
         <span id="auto">T 자동 조준</span>
         <span id="bot">B 봇</span>
       </div>
+      <div id="boss"><span id="bossName"></span><div id="bossBar"><i></i></div></div>
       <div id="toasts"></div>
       <div id="prompt"></div>
-      <div id="help"><span>WASD 이동 · 좌클릭/J 공격 · 우클릭/K 무기 기술 · Space 구르기 · F 상호작용 · T 자동 조준 · B 봇</span></div>
+      <div id="help"><span>WASD 이동 · 좌클릭/J 공격 · 우클릭/K 무기 기술 · Space 구르기 · F 상호작용 · T 자동 조준 · B 봇 · M 소리</span></div>
       <div id="overlay" class="modal">
         <div class="card">
           <h1 id="ovTitle">균열 앞 거점</h1>
           <p id="ovText">어느 날 세계 곳곳에 균열이 생기고 사람들이 사라지기 시작했다. 탑에 들어가기 전, 거점의 <b>게시판</b>에서 누구로 도전할지 정하고 <b>허수아비</b>로 무기를 시험해 보자.</p>
           <table id="ovHelp">
             <tr><td>WASD</td><td>이동</td></tr>
-            <tr><td>좌클릭 / J</td><td>공격 (무기마다 다름)</td></tr>
+            <tr><td>좌클릭 / J</td><td>공격 (무기마다 다름, 누르고 있으면 연속)</td></tr>
             <tr><td>우클릭 / K</td><td>무기 기술: 각목 밀치기, 권총 정조준, 식칼 패링</td></tr>
             <tr><td>Space</td><td>구르기 (구르는 동안 무적)</td></tr>
             <tr><td>F</td><td>상호작용 (게시판, 탑 입구)</td></tr>
-            <tr><td>T / B</td><td>자동 조준 / 봇 구경</td></tr>
+            <tr><td>T / B / M</td><td>자동 조준 / 봇 구경 / 소리 끄기</td></tr>
           </table>
           <button id="ovBtn" class="main">시작</button>
         </div>

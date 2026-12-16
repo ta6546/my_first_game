@@ -24,7 +24,7 @@ export interface Input {
 export interface View {
   px: number;
   py: number;
-  enemies: { x: number; y: number; state: string; t: number; dir: V2; kind: 'imp' | 'brute' }[];
+  enemies: { x: number; y: number; state: string; t: number; dir: V2; kind: 'imp' | 'brute' | 'boss'; move?: string }[];
   alt: AltId;
   altReady: boolean;
   melee: boolean;
@@ -100,9 +100,21 @@ export class Bot {
         if (side < 10 && along > -5 && along < 60) contactIn = (e.state === 'windup' ? e.t : 0) + Math.max(0, dist - 11) / 240;
       } else if (e.kind === 'brute' && e.state === 'windup' && dist < 40) {
         contactIn = e.t;
+      } else if (e.kind === 'boss' && (e.state === 'windup' || e.state === 'attack')) {
+        if (e.move === 'slam' && e.state === 'windup' && dist < 56) contactIn = e.t;
+        else if (e.move === 'charge') {
+          const rel = V(g.px - e.x, g.py - e.y);
+          const along = rel.dot(e.dir);
+          const side = Math.abs(rel.x * e.dir.y - rel.y * e.dir.x);
+          if (side < 18 && along > -5 && along < 140) contactIn = (e.state === 'windup' ? e.t : 0) + Math.max(0, dist - 16) / 260;
+        } else if (e.move === 'ring') {
+          // 충격파 반지름은 0.6초 동안 14 → 134로 커진다
+          const r = e.state === 'windup' ? 14 : 14 + (1 - e.t / 0.6) * 120;
+          if (dist > r - 7 && dist < 140) contactIn = (e.state === 'windup' ? e.t : 0) + (dist - r) / 200;
+        }
       }
       if (contactIn > 0.12) continue;
-      if (g.altReady && (g.alt === 'parry' || (g.alt === 'push' && dist < 30))) inp.alt = true;
+      if (g.altReady && (g.alt === 'parry' || (g.alt === 'push' && dist < 30 && e.kind !== 'boss'))) inp.alt = true;
       else {
         inp.roll = true;
         inp.mv.set(-e.dir.y, e.dir.x);
