@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보이는 범위 비교</title>
+<meta name="claude:search" content="게임 화면에 보이는 범위를 960x540과 1280x720으로 비교하는 페이지. 64픽셀 캐릭터, 48픽셀 타일, 적과 총알을 같은 방에 놓고 화면에 몇 마리가 보이는지, 캐릭터가 얼마나 크게 보이는지 본다. 30x30 판정 상자와 칸 격자 보기.">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0d17;--panel:#1b1828;--line:#2e2940;--ink:#ece8f4;--dim:#a9a3bb;--crack:#b45cff;--gold:#e8c45a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3vw,32px)}
+p{margin:0}
+.dim{color:var(--dim)}
+.view{margin-top:22px;display:grid;gap:10px}
+.view canvas{width:100%;height:auto;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line);display:block}
+.facts{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px}
+.facts b{color:var(--gold);font-weight:700}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.toggles button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.toggles button[aria-pressed=true]{background:var(--crack);border-color:var(--crack);color:#160a24;font-weight:700}
+.toggles button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.note{font-size:14px;color:var(--dim);margin-top:14px}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="wrap">
+    <h1>보이는 범위 비교: 960×540 vs 1280×720</h1>
+    <p class="dim" style="margin-top:10px;max-width:72ch">같은 방, 같은 자리에 캐릭터(64px)와 적 5마리를 놓고 화면에 잘라 보이는 부분만 비교한다. 두 그림은 같은 폭으로 늘려 보여 주므로, 모니터에서 실제로 보이는 느낌과 같다.</p>
+    <div class="toggles" id="tg">
+      <button type="button" id="t-grid" aria-pressed="false">칸 격자</button>
+      <button type="button" id="t-box" aria-pressed="false">판정 30×30</button>
+    </div>
+    <section class="view">
+      <h2>960 × 540</h2>
+      <div class="facts"><span>가로 <b>20칸</b> × 세로 <b>11칸</b></span><span>캐릭터: 화면 세로의 <b>12%</b></span><span>보이는 적 <b id="n960"></b></span><span>PC 화면에 <b>정확히 2배</b></span></div>
+      <canvas id="v960" width="960" height="540"></canvas>
+    </section>
+    <section class="view" style="margin-top:34px">
+      <h2>1280 × 720</h2>
+      <div class="facts"><span>가로 <b>27칸</b> × 세로 <b>15칸</b></span><span>캐릭터: 화면 세로의 <b>9%</b></span><span>보이는 적 <b id="n1280"></b></span><span>PC 화면에 <b>1.5배</b></span></div>
+      <canvas id="v1280" width="1280" height="720"></canvas>
+    </section>
+    <p class="note">코드로 그린 임시 그림이다. 적은 임시 모양이고, 주황 점은 오른쪽 적이 쏜 총알이다.</p>
+  </div>
+</main>
+<script>
+{
+const opts = { helmet: true, vest: true, bandage: false, blood: false, pipe: true };
+const show = { grid: false, box: false };
+const PAL = {
+  skin: '#e8b68c', skinD: '#c98f68', hair: '#2f3d52', eye: '#1a1a22', mouth: '#9a5a48',
+  hood: '#3f8f8a', hoodD: '#2f6d69', pants: '#38405a', pantsD: '#2a3046', shoe: '#1c1c24',
+  helm: '#7a8290', helmL: '#aeb5c0', helmD: '#555c68',
+  vest: '#5b6332', vestD: '#454b24', strap: '#2e3218',
+  band: '#f0ece0', bandD: '#c9c2b0', blood: '#b0202a', bloodD: '#7a1018',
+  pipe: '#8a8f98', pipeD: '#5c6068',
+  imp: '#8a2a3a', impD: '#5e1a28', horn: '#d8c8a8', glow: '#ffd23a', robe: '#4a2a6a', robeD: '#341c4c', mask: '#c8c0d8',
+  out: '#100c18',
+};
+const palRGB = Object.values(PAL).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+
+// 100 x 100 좌표계로 캐릭터를 그린다 (정면)
+function paint(c, N) {
+  const s = N / 100;
+  c.save();
+  c.scale(s, s);
+  const R = (col, x, y, w, h, r = 0) => { c.fillStyle = PAL[col]; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const O = (col, x, y, rx, ry = rx) => { c.fillStyle = PAL[col]; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  const L = (col, w, pts) => { c.strokeStyle = PAL[col]; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+  // 다리와 신발
+  R('pants', 37, 62, 12, 30, 2); R('pants', 51, 62, 12, 30, 2); R('pantsD', 57, 62, 6, 30, 2);
+  R('shoe', 34, 89, 16, 8, 3); R('shoe', 50, 89, 16, 8, 3);
+  // 팔 (뒤)
+  R('hood', 22, 38, 11, 28, 5); R('hoodD', 67, 38, 11, 28, 5);
+  O('skin', 27.5, 68, 5); O('skinD', 72.5, 68, 5);
+  // 몸통
+  R('hood', 31, 35, 38, 32, 6); R('hoodD', 54, 35, 15, 32, 6);
+  if (opts.vest) {
+    R('vest', 32, 38, 36, 27, 4); R('vestD', 54, 38, 14, 27, 4);
+    R('strap', 37, 35, 5, 8); R('strap', 58, 35, 5, 8);
+    R('vestD', 36, 50, 10, 8, 1); R('vestD', 54, 50, 10, 8, 1);
+    L('strap', 1, [[36, 52], [46, 52]]); L('strap', 1, [[54, 52], [64, 52]]);
+  }
+  // 목, 머리
+  R('skinD', 45, 30, 10, 7);
+  O('skin', 50, 20, 13, 14);
+  R('hair', 37, 6, 26, 9, 6); R('hair', 37, 9, 5, 11, 2); R('hair', 58, 9, 5, 9, 2);
+  R('eye', 43, 20, 3.4, 4, 1); R('eye', 54, 20, 3.4, 4, 1);
+  L('mouth', 1.4, [[46, 28], [54, 28]]);
+  if (opts.helmet) {
+    c.fillStyle = PAL.helm; c.beginPath(); c.ellipse(50, 15, 16, 11, 0, Math.PI, 0); c.fill();
+    R('helmD', 33, 14, 34, 4, 2);
+    c.fillStyle = PAL.helmL; c.beginPath(); c.ellipse(44, 9, 5, 2.5, -0.3, 0, Math.PI * 2); c.fill();
+    L('helmD', 1.3, [[37, 18], [40, 31], [50, 34], [60, 31], [63, 18]]);
+  }
+  if (opts.bandage) {
+    // 왼팔 붕대와 이마 반창고
+    R('band', 21, 47, 13, 7, 1);
+    L('bandD', 0.9, [[22, 48], [26, 53]]); L('bandD', 0.9, [[27, 48], [31, 53]]);
+    if (!opts.helmet) { R('band', 52, 13, 8, 4, 1); L('bandD', 0.8, [[54, 13], [54, 17]]); L('bandD', 0.8, [[58, 13], [58, 17]]); }
+  }
+  if (opts.blood) {
+    O('blood', 58, 75, 4, 5); O('bloodD', 59, 77, 2, 2.5); R('blood', 57, 78, 2, 8, 1);
+    O('blood', 40, 60, 3, 2); O('blood', 44, 61, 1.6);
+  }
+  if (opts.pipe) {
+    L('pipeD', 5, [[73, 68], [90, 26]]); L('pipe', 3, [[73, 68], [90, 26]]);
+    O('skin', 72.5, 68, 5);
+  }
+  c.restore();
+}
+
+// 부드럽게 칠해진 가장자리를 도트처럼: 투명/불투명으로 자르고, 색은 팔레트로 맞추고, 테두리를 두른다
+function toPixels(c, N) {
+  const img = c.getImageData(0, 0, N, N), d = img.data;
+  const solid = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    const a = d[i * 4 + 3];
+    if (a < 110) { d[i * 4 + 3] = 0; continue; }
+    solid[i] = 1;
+    let best = 0, bd = Infinity;
+    palRGB.forEach((p, k) => {
+      const e = (p[0] - d[i * 4]) ** 2 + (p[1] - d[i * 4 + 1]) ** 2 + (p[2] - d[i * 4 + 2]) ** 2;
+      if (e < bd) { bd = e; best = k; }
+    });
+    [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]] = [...palRGB[best], 255];
+  }
+  const out = palRGB[palRGB.length - 1];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    if (solid[i]) continue;
+    const near = (x > 0 && solid[i - 1]) || (x < N - 1 && solid[i + 1]) || (y > 0 && solid[i - N]) || (y < N - 1 && solid[i + N]);
+    if (near) [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]] = [...out, 255];
+  }
+  c.putImageData(img, 0, 0);
+}
+
+
+function spriteOf(N, draw) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const c = cv.getContext('2d');
+  draw(c, N);
+  toPixels(c, N);
+  return cv;
+}
+const E = (c, s, f) => { c.save(); c.scale(s / 100, s / 100); f(c); c.restore(); };
+const fillE = (c, col, x, y, rx, ry) => { c.fillStyle = PAL[col]; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+const imp = spriteOf(48, (c) => E(c, 48, (c) => {
+  fillE(c, 'imp', 50, 60, 34, 32); fillE(c, 'impD', 62, 66, 20, 22);
+  c.fillStyle = PAL.horn; c.beginPath(); c.moveTo(24, 38); c.lineTo(18, 8); c.lineTo(36, 32); c.fill();
+  c.beginPath(); c.moveTo(76, 38); c.lineTo(82, 8); c.lineTo(64, 32); c.fill();
+  fillE(c, 'glow', 38, 54, 6, 7); fillE(c, 'glow', 62, 54, 6, 7);
+  fillE(c, 'impD', 34, 92, 10, 6); fillE(c, 'impD', 66, 92, 10, 6);
+}));
+const shooter = spriteOf(64, (c) => E(c, 64, (c) => {
+  c.fillStyle = PAL.robe; c.beginPath(); c.moveTo(50, 20); c.lineTo(78, 96); c.lineTo(22, 96); c.fill();
+  c.fillStyle = PAL.robeD; c.beginPath(); c.moveTo(50, 20); c.lineTo(78, 96); c.lineTo(56, 96); c.fill();
+  fillE(c, 'mask', 50, 22, 13, 15); fillE(c, 'glow', 45, 22, 3, 4); fillE(c, 'glow', 56, 22, 3, 4);
+  c.strokeStyle = PAL.pipeD; c.lineWidth = 5; c.beginPath(); c.moveTo(32, 60); c.lineTo(10, 64); c.stroke();
+}));
+const hero = spriteOf(64, paint);
+
+// 월드: 48px 타일, 44 x 24칸. 1 = 벽
+const T = 48, W = 44, H = 24;
+const map = [];
+for (let y = 0; y < H; y++) { map.push([]); for (let x = 0; x < W; x++) map[y].push(x === 0 || y === 0 || x === W - 1 || y === H - 1 ? 1 : 0); }
+const block = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) map[j][i] = 1; };
+block(1, 1, 6, 4); block(1, 18, 9, 5); block(36, 1, 7, 3); block(38, 19, 5, 4);
+block(14, 4, 2, 2); block(28, 16, 2, 2); block(29, 5, 3, 1); block(15, 15, 1, 3); block(9, 9, 1, 1); block(34, 11, 1, 1);
+const world = document.createElement('canvas');
+world.width = W * T; world.height = H * T;
+const wc = world.getContext('2d');
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const px = x * T, py = y * T;
+  if (map[y][x]) {
+    wc.fillStyle = '#1c1628'; wc.fillRect(px, py, T, T);
+    if (y + 1 < H && !map[y + 1][x]) { wc.fillStyle = '#3a2c52'; wc.fillRect(px, py + T - 18, T, 18); wc.fillStyle = '#4a3a66'; wc.fillRect(px, py + T - 18, T, 3); }
+  } else {
+    wc.fillStyle = (x + y) % 2 ? '#2b2738' : '#2f2b3d'; wc.fillRect(px, py, T, T);
+    for (let k = 0; k < 3; k++) { wc.fillStyle = rnd() < 0.5 ? '#26222f' : '#353044'; wc.fillRect(px + Math.floor(rnd() * 44), py + Math.floor(rnd() * 44), 4, 3); }
+    if (rnd() < 0.05) { wc.fillStyle = '#5a2f86'; wc.fillRect(px + 10, py + 22, 26, 3); wc.fillRect(px + 22, py + 16, 3, 14); }
+  }
+}
+const P = { x: 22 * T, y: 12 * T + 30 };
+const foes = [
+  { s: imp, dx: 5, dy: -2 }, { s: imp, dx: -7, dy: 3 }, { s: imp, dx: 3, dy: 6.3 },
+  { s: shooter, dx: 11.5, dy: 1 }, { s: shooter, dx: -12, dy: -5 },
+].map((f) => ({ ...f, x: P.x + f.dx * T, y: P.y + f.dy * T }));
+
+function drawView(id, VW, VH, countId) {
+  const cv = document.getElementById(id), c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  const ox = P.x - VW / 2, oy = P.y - 30 - VH / 2;
+  c.drawImage(world, ox, oy, VW, VH, 0, 0, VW, VH);
+  // 총알
+  c.fillStyle = '#ff9a3a';
+  [0.2, 0.42, 0.64].forEach((t) => { const b = foes[3]; c.fillRect(Math.round(b.x + (P.x - b.x) * t - ox) - 4, Math.round(b.y - 30 + (P.y - 30 - b.y + 30) * t - oy) - 4, 8, 8); });
+  // 발 위치 기준으로 아래쪽부터 앞에 그린다
+  const all = [...foes.map((f) => ({ s: f.s, x: f.x, y: f.y })), { s: hero, x: P.x, y: P.y }].sort((a, b) => a.y - b.y);
+  for (const o of all) c.drawImage(o.s, Math.round(o.x - o.s.width / 2 - ox), Math.round(o.y - o.s.height + 2 - oy));
+  if (show.grid) {
+    c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1;
+    for (let x = -((ox % T) + T) % T; x < VW; x += T) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, VH); c.stroke(); }
+    for (let y = -((oy % T) + T) % T; y < VH; y += T) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(VW, y + 0.5); c.stroke(); }
+  }
+  if (show.box) { c.strokeStyle = '#ffe14a'; c.lineWidth = 2; c.strokeRect(P.x - 15 - ox, P.y - 30 - oy, 30, 30); }
+  const n = foes.filter((f) => f.x - ox > 8 && f.x - ox < VW - 8 && f.y - oy > 16 && f.y - oy < VH + 20).length;
+  document.getElementById(countId).textContent = n + ' / 5마리';
+}
+function render() { drawView('v960', 960, 540, 'n960'); drawView('v1280', 1280, 720, 'n1280'); }
+document.getElementById('tg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = b.id.slice(2); show[k] = !show[k]; b.setAttribute('aria-pressed', String(show[k])); render();
+});
+render();
+}
+</script>
+</body>
+</html>
