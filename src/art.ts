@@ -28,25 +28,63 @@ function pixel(scene: Phaser.Scene, key: string, rows: string[], pal: Record<str
   tex.refresh();
 }
 
+const HERO_PAL: Record<string, string> = {
+  skin: '#e8b68c', skinD: '#c98f68', hair: '#2f3d52', eye: '#1a1a22', mouth: '#9a5a48',
+  hood: '#3f8f8a', hoodD: '#2f6d69', pants: '#38405a', pantsD: '#2a3046', shoe: '#1c1c24', out: '#100c18',
+};
+
+/**
+ * 플레이어: 64px 도트 (임시). 게임 안에서는 1/3로 줄여 그린다 (64px = 타일 1.33칸).
+ * 모양으로 그린 뒤 투명/불투명을 자르고, 색을 팔레트에 맞추고, 테두리를 두른다.
+ */
+function hero(scene: Phaser.Scene) {
+  const N = 64;
+  const { tex, ctx: c } = canvas(scene, 'player', N, N);
+  c.save();
+  c.scale(N / 100, N / 100);
+  const R = (col: string, x: number, y: number, w: number, h: number, r = 0) => {
+    c.fillStyle = HERO_PAL[col]; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
+  };
+  const O = (col: string, x: number, y: number, rx: number, ry = rx) => {
+    c.fillStyle = HERO_PAL[col]; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+  };
+  R('pants', 37, 62, 12, 30, 2); R('pants', 51, 62, 12, 30, 2); R('pantsD', 57, 62, 6, 30, 2);
+  R('shoe', 34, 89, 16, 8, 3); R('shoe', 50, 89, 16, 8, 3);
+  R('hood', 22, 38, 11, 28, 5); R('hoodD', 67, 38, 11, 28, 5);
+  O('skin', 27.5, 68, 5); O('skinD', 72.5, 68, 5);
+  R('hood', 31, 35, 38, 32, 6); R('hoodD', 54, 35, 15, 32, 6);
+  R('skinD', 45, 30, 10, 7);
+  O('skin', 50, 20, 13, 14);
+  R('hair', 37, 6, 26, 9, 6); R('hair', 37, 9, 5, 11, 2); R('hair', 58, 9, 5, 9, 2);
+  R('eye', 43, 20, 3.4, 4, 1); R('eye', 54, 20, 3.4, 4, 1);
+  c.strokeStyle = HERO_PAL.mouth; c.lineWidth = 1.4; c.beginPath(); c.moveTo(46, 28); c.lineTo(54, 28); c.stroke();
+  c.restore();
+
+  const pal = Object.values(HERO_PAL).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const img = c.getImageData(0, 0, N, N), d = img.data;
+  const solid = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    if (d[i * 4 + 3] < 110) { d[i * 4 + 3] = 0; continue; }
+    solid[i] = 1;
+    let best = pal[0], bd = Infinity;
+    for (const q of pal) {
+      const e = (q[0] - d[i * 4]) ** 2 + (q[1] - d[i * 4 + 1]) ** 2 + (q[2] - d[i * 4 + 2]) ** 2;
+      if (e < bd) { bd = e; best = q; }
+    }
+    d.set([...best, 255], i * 4);
+  }
+  const out = pal[pal.length - 1];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    if (solid[i]) continue;
+    if ((x > 0 && solid[i - 1]) || (x < N - 1 && solid[i + 1]) || (y > 0 && solid[i - N]) || (y < N - 1 && solid[i + N])) d.set([...out, 255], i * 4);
+  }
+  c.putImageData(img, 0, 0);
+  tex.refresh();
+}
+
 export function makeArt(scene: Phaser.Scene) {
-  // 플레이어: 후드티 입은 평범한 사람 (오른쪽을 보고 있음)
-  pixel(scene, 'player', [
-    '.....hhhh.....',
-    '....hhhhhh....',
-    '...hhhsssh....',
-    '...hhsesse....',
-    '...hhsssss....',
-    '....hhsss.....',
-    '...oooooooo...',
-    '..oooooooooo..',
-    '..oOooooooOo..',
-    '..soOooooOos..',
-    '....OOOOOO....',
-    '....pppppp....',
-    '....pp..pp....',
-    '....pp..pp....',
-    '...bbb..bbb...',
-  ], { h: '#2f5d62', s: '#e8b68c', e: '#1a1a22', o: '#3f8f8a', O: '#2f6d69', p: '#38405a', b: '#1c1c24' });
+  hero(scene);
 
   // 잡귀: 작고 빠른 그림자 괴물
   pixel(scene, 'imp', [

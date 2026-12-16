@@ -4,13 +4,13 @@ import { hud } from './hud';
 import { test } from './test';
 import './creator';
 
-// 640x360으로 그리고 정수배로 키운다 (720p = 2배, 1080p = 3배, 1440p = 4배)
+// 1920x1080으로 그린다. 보이는 범위는 카메라 확대 배율로 정한다 (GameScene의 VIEWS)
 const game = new Phaser.Game({
   // 자동 테스트일 때는 화면을 그리지 않는다
   type: test.on ? Phaser.HEADLESS : Phaser.AUTO,
   parent: 'game',
-  width: 640,
-  height: 360,
+  width: 1920,
+  height: 1080,
   backgroundColor: '#0c0b12',
   pixelArt: true,
   roundPixels: true,

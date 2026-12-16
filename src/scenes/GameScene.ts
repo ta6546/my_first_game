@@ -14,6 +14,16 @@ const OY = 4; // 640x360 화면에 352px 방을 가운데 놓기 위한 여백
 const DOOR_X = 20 * T;
 const HUB = { c0: 9, c1: 30, r1: 12 }; // 거점은 이 범위만 바닥
 
+// 보이는 범위 (시험용, V 키로 바꾼다). 캔버스는 1920x1080, 타일 16 = 화면 도트 48px 기준.
+// zoom 6 → 가로 20칸, 4.5 → 27칸, 3 → 40칸
+const VIEWS = [
+  { name: '960×540', zoom: 6 },
+  { name: '1280×720', zoom: 4.5 },
+  { name: '1920×1080', zoom: 3 },
+];
+let viewIdx = Math.min(VIEWS.length - 1, Math.max(0, Number(localStorage.getItem('view') ?? 0) || 0));
+const HERO_SCALE = 1 / 3; // 64px 그림을 월드 단위로 줄이는 비율
+
 type V2 = Phaser.Math.Vector2;
 const V = (x = 0, y = 0) => new Phaser.Math.Vector2(x, y);
 
@@ -139,13 +149,13 @@ export class GameScene extends Phaser.Scene {
     this.fx = this.add.graphics().setDepth(5500);
 
     this.player = this.physics.add.sprite(DOOR_X, OY + (this.hub ? 10 : ROWS - 3) * T, 'player');
-    this.player.body!.setSize(8, 6).setOffset(3, 9);
+    // 그림은 64px, 판정은 발밑 30x30 (그림 기준 픽셀). 월드에서는 1/3 크기
+    this.player.setScale(HERO_SCALE).body!.setSize(30, 30).setOffset(17, 32);
     this.weaponImg = this.add.image(0, 0, 'gun');
     this.physics.add.collider(this.player, this.walls);
-    // 2배 확대한 카메라가 플레이어를 부드럽게 따라간다
-    const cam = this.cameras.main.setZoom(2).startFollow(this.player, true, 0.15, 0.15);
-    if (this.hub) cam.setBounds((HUB.c0 - 1) * T, 0, (HUB.c1 - HUB.c0 + 3) * T, OY + (HUB.r1 + 2) * T);
-    else cam.setBounds(0, 0, COLS * T, OY * 2 + ROWS * T);
+    // 확대한 카메라가 플레이어를 부드럽게 따라간다
+    this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
+    this.applyView();
 
     if (this.hub) this.buildHub();
     else {
@@ -160,6 +170,12 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-J', () => (this.buf.attack = 0.15));
     kb.on('keydown-K', () => (this.buf.alt = 0.15));
     kb.on('keydown-SPACE', () => (this.buf.roll = 0.15));
+    kb.on('keydown-V', () => {
+      viewIdx = (viewIdx + 1) % VIEWS.length;
+      localStorage.setItem('view', String(viewIdx));
+      this.applyView();
+      hud.toast(`보이는 범위 ${VIEWS[viewIdx].name}`);
+    });
     kb.on('keydown-M', () => hud.toast(toggleMute() ? '소리 꺼짐' : '소리 켜짐'));
     kb.on('keydown-F', () => this.interact());
     kb.on('keydown-T', () => {
@@ -188,6 +204,18 @@ export class GameScene extends Phaser.Scene {
     hud.setPrompt(null);
     hud.onRestart = () => this.restartRun();
     (window as unknown as { scene: GameScene }).scene = this;
+  }
+
+  /** 보이는 범위에 맞춰 카메라 배율과 경계를 정한다. 방이 화면보다 작으면 가운데에 둔다 */
+  private applyView() {
+    const cam = this.cameras.main, z = VIEWS[viewIdx].zoom;
+    const vw = this.scale.width / z, vh = this.scale.height / z;
+    const b = this.hub
+      ? { x: (HUB.c0 - 1) * T, y: 0, w: (HUB.c1 - HUB.c0 + 3) * T, h: OY + (HUB.r1 + 2) * T }
+      : { x: 0, y: 0, w: COLS * T, h: OY * 2 + ROWS * T };
+    if (b.w < vw) { b.x -= (vw - b.w) / 2; b.w = vw; }
+    if (b.h < vh) { b.y -= (vh - b.h) / 2; b.h = vh; }
+    cam.setZoom(z).setBounds(b.x, b.y, b.w, b.h);
   }
 
   /** 캐릭터가 바뀌면 능력치, 체력, 무기 모습을 다시 맞춘다 */
@@ -361,7 +389,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.dead) this.updatePlayer(dt, this.bot && !this.hub ? this.bot.think(this.view(), dt) : this.humanInput());
     this.updateBullets(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
-    this.player.setDepth(this.player.y);
+    this.player.setDepth(this.player.body!.bottom); // 발 위치로 앞뒤를 정한다
     // 카메라가 조준 방향을 살짝 앞서 본다
     this.look.lerp(V(this.aim.x * 16, this.aim.y * 10), 0.08);
     this.cameras.main.setFollowOffset(-this.look.x, -this.look.y);
@@ -493,7 +521,7 @@ export class GameScene extends Phaser.Scene {
       this.ghostT -= dt;
       if (this.ghostT <= 0) {
         this.ghostT = 0.035;
-        const g = this.add.image(this.player.x, this.player.y, 'player').setFlipX(this.player.flipX).setAngle(this.player.angle).setAlpha(0.45).setTint(0x7fc8e8).setDepth(this.player.y - 1);
+        const g = this.add.image(this.player.x, this.player.y, 'player').setScale(HERO_SCALE).setFlipX(this.player.flipX).setAngle(this.player.angle).setAlpha(0.45).setTint(0x7fc8e8).setDepth(this.player.y - 1);
         this.tweens.add({ targets: g, alpha: 0, duration: 180, onComplete: () => g.destroy() });
       }
     } else if (rooted) body.setVelocity(0, 0);
@@ -518,9 +546,9 @@ export class GameScene extends Phaser.Scene {
     const swing = this.swingT > 0 ? (1 - this.swingT / 0.15) * 2.2 - 1.1 : 0;
     const ang = this.aim.angle() + swing * (this.aim.x < 0 ? -1 : 1);
     this.weaponImg.setVisible(this.rollT <= 0)
-      .setPosition(this.player.x + this.aim.x * 5, this.player.y + 2 + this.aim.y * 4)
+      .setPosition(this.player.x + this.aim.x * 5, this.player.y + 4 + this.aim.y * 3)
       .setRotation(ang).setFlipY(this.aim.x < 0)
-      .setDepth(this.player.y + (this.aim.y < -0.3 ? -1 : 1));
+      .setDepth(this.player.body!.bottom + (this.aim.y < -0.3 ? -1 : 1));
 
     if (this.parryT > 0) this.player.setTintMode(Phaser.TintModes.FILL).setTint(0xbfe8ff);
     else this.player.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
@@ -690,7 +718,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private floatText(x: number, y: number, text: string) {
-    const t = this.add.text(x, y, text, { fontFamily: 'monospace', fontSize: '8px', color: '#ffe680' }).setOrigin(0.5).setDepth(7000).setResolution(4);
+    const t = this.add.text(x, y, text, { fontFamily: 'monospace', fontSize: '8px', color: '#ffe680' }).setOrigin(0.5).setDepth(7000).setResolution(8);
     this.tweens.add({ targets: t, y: y - 10, alpha: 0, duration: 500, onComplete: () => t.destroy() });
   }
 
