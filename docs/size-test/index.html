@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캐릭터 크기 비교</title>
+<meta name="claude:search" content="같은 도트 캐릭터를 32, 64, 128픽셀로 그려 나란히 비교하는 페이지. 헬멧, 조끼, 붕대, 피, 쇠파이프를 켜고 끄며 크기마다 장비와 부상이 얼마나 구분되는지 본다. 게임 화면 안에서 차지하는 크기도 함께 보여 준다. 픽셀 아트 해상도 비교, 스프라이트 크기 테스트.">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0d17;--panel:#1b1828;--line:#2e2940;--ink:#ece8f4;--dim:#a9a3bb;--crack:#b45cff;--gold:#e8c45a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:8px}
+p{margin:0}
+.dim{color:var(--dim)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.cell b{font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:24px}
+.cell canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;background:repeating-conic-gradient(#221e30 0 25%,#1a1726 0 50%) 0 0/24px 24px;border-radius:8px}
+.cell .scr{aspect-ratio:16/9;background:none}
+.verdict{font-size:15px}
+.verdict i{font-style:normal;color:var(--gold)}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.toggles button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.toggles button[aria-pressed=true]{background:var(--crack);border-color:var(--crack);color:#160a24;font-weight:700}
+.toggles button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.cost{display:grid;gap:8px;margin-top:14px}
+.cost div{display:grid;grid-template-columns:5em minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:15px}
+.bar{height:12px;background:#0008;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--crack)}
+.note{font-size:14px;color:var(--dim);margin-top:12px}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <h1>캐릭터 크기 비교: 32 · 64 · 128픽셀</h1>
+    <p class="dim" style="margin-top:10px;max-width:70ch">같은 캐릭터를 세 크기로 그렸다. 아래 버튼으로 장비와 부상을 켜고 끄며, 크기마다 "뭘 끼고 있는지, 어디를 다쳤는지"가 구분되는지 보면 된다.</p>
+    <div class="toggles" id="tg"></div>
+    <div class="row" id="big"></div>
+    <p class="note">코드로 그린 대략적인 그림이라 실제 작가의 도트보다 거칠다. 크기에 따라 담을 수 있는 정보의 양을 보는 용도.</p>
+  </div>
+</header>
+
+<section class="band" style="border-top:1px solid var(--line)">
+  <div class="wrap">
+    <h2>게임 화면 안에서는 이만큼</h2>
+    <p class="dim">지금 게임의 화면 크기(세계가 가로 320 × 세로 180픽셀 보임)에 그대로 넣었을 때. 64픽셀 이상이면 화면 해상도도 같이 키워야 한다.</p>
+    <div class="row" id="scr"></div>
+  </div>
+</section>
+
+<section class="band" style="border-top:1px solid var(--line)">
+  <div class="wrap">
+    <h2>그리는 양</h2>
+    <p class="dim">프레임 한 장에 찍는 픽셀 수. 동작마다 여러 장, 장비와 부상마다 덧그림이 필요하니 이 차이가 그대로 곱해진다.</p>
+    <div class="cost" id="cost"></div>
+  </div>
+</section>
+
+<script>
+{
+const SIZES = [32, 64, 128];
+const opts = { helmet: true, vest: true, bandage: true, blood: true, pipe: true };
+const NAMES = { helmet: '헬멧', vest: '조끼', bandage: '붕대', blood: '피', pipe: '쇠파이프' };
+const VERDICT = {
+  32: '헬멧과 조끼는 <i>색 덩어리</i>로 겨우 보인다. 붕대와 피는 점 몇 개.',
+  64: '장비 <i>모양</i>과 부상 <i>위치</i>가 분명하다. 원하는 기준에 맞는 최소 크기.',
+  128: '주머니, 끈, 붕대 줄무늬까지 보인다. 대신 그리는 양이 매우 많다.',
+};
+const PAL = {
+  skin: '#e8b68c', skinD: '#c98f68', hair: '#2f3d52', eye: '#1a1a22', mouth: '#9a5a48',
+  hood: '#3f8f8a', hoodD: '#2f6d69', pants: '#38405a', pantsD: '#2a3046', shoe: '#1c1c24',
+  helm: '#7a8290', helmL: '#aeb5c0', helmD: '#555c68',
+  vest: '#5b6332', vestD: '#454b24', strap: '#2e3218',
+  band: '#f0ece0', bandD: '#c9c2b0', blood: '#b0202a', bloodD: '#7a1018',
+  pipe: '#8a8f98', pipeD: '#5c6068', out: '#100c18',
+};
+const palRGB = Object.values(PAL).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+
+// 100 x 100 좌표계로 캐릭터를 그린다 (정면)
+function paint(c, N) {
+  const s = N / 100;
+  c.save();
+  c.scale(s, s);
+  const R = (col, x, y, w, h, r = 0) => { c.fillStyle = PAL[col]; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const O = (col, x, y, rx, ry = rx) => { c.fillStyle = PAL[col]; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  const L = (col, w, pts) => { c.strokeStyle = PAL[col]; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+  // 다리와 신발
+  R('pants', 37, 62, 12, 30, 2); R('pants', 51, 62, 12, 30, 2); R('pantsD', 57, 62, 6, 30, 2);
+  R('shoe', 34, 89, 16, 8, 3); R('shoe', 50, 89, 16, 8, 3);
+  // 팔 (뒤)
+  R('hood', 22, 38, 11, 28, 5); R('hoodD', 67, 38, 11, 28, 5);
+  O('skin', 27.5, 68, 5); O('skinD', 72.5, 68, 5);
+  // 몸통
+  R('hood', 31, 35, 38, 32, 6); R('hoodD', 54, 35, 15, 32, 6);
+  if (opts.vest) {
+    R('vest', 32, 38, 36, 27, 4); R('vestD', 54, 38, 14, 27, 4);
+    R('strap', 37, 35, 5, 8); R('strap', 58, 35, 5, 8);
+    R('vestD', 36, 50, 10, 8, 1); R('vestD', 54, 50, 10, 8, 1);
+    L('strap', 1, [[36, 52], [46, 52]]); L('strap', 1, [[54, 52], [64, 52]]);
+  }
+  // 목, 머리
+  R('skinD', 45, 30, 10, 7);
+  O('skin', 50, 20, 13, 14);
+  R('hair', 37, 6, 26, 9, 6); R('hair', 37, 9, 5, 11, 2); R('hair', 58, 9, 5, 9, 2);
+  R('eye', 43, 20, 3.4, 4, 1); R('eye', 54, 20, 3.4, 4, 1);
+  L('mouth', 1.4, [[46, 28], [54, 28]]);
+  if (opts.helmet) {
+    c.fillStyle = PAL.helm; c.beginPath(); c.ellipse(50, 15, 16, 11, 0, Math.PI, 0); c.fill();
+    R('helmD', 33, 14, 34, 4, 2);
+    c.fillStyle = PAL.helmL; c.beginPath(); c.ellipse(44, 9, 5, 2.5, -0.3, 0, Math.PI * 2); c.fill();
+    L('helmD', 1.3, [[37, 18], [40, 31], [50, 34], [60, 31], [63, 18]]);
+  }
+  if (opts.bandage) {
+    // 왼팔 붕대와 이마 반창고
+    R('band', 21, 47, 13, 7, 1);
+    L('bandD', 0.9, [[22, 48], [26, 53]]); L('bandD', 0.9, [[27, 48], [31, 53]]);
+    if (!opts.helmet) { R('band', 52, 13, 8, 4, 1); L('bandD', 0.8, [[54, 13], [54, 17]]); L('bandD', 0.8, [[58, 13], [58, 17]]); }
+  }
+  if (opts.blood) {
+    O('blood', 58, 75, 4, 5); O('bloodD', 59, 77, 2, 2.5); R('blood', 57, 78, 2, 8, 1);
+    O('blood', 40, 60, 3, 2); O('blood', 44, 61, 1.6);
+  }
+  if (opts.pipe) {
+    L('pipeD', 5, [[73, 68], [90, 26]]); L('pipe', 3, [[73, 68], [90, 26]]);
+    O('skin', 72.5, 68, 5);
+  }
+  c.restore();
+}
+
+// 부드럽게 칠해진 가장자리를 도트처럼: 투명/불투명으로 자르고, 색은 팔레트로 맞추고, 테두리를 두른다
+function toPixels(c, N) {
+  const img = c.getImageData(0, 0, N, N), d = img.data;
+  const solid = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    const a = d[i * 4 + 3];
+    if (a < 110) { d[i * 4 + 3] = 0; continue; }
+    solid[i] = 1;
+    let best = 0, bd = Infinity;
+    palRGB.forEach((p, k) => {
+      const e = (p[0] - d[i * 4]) ** 2 + (p[1] - d[i * 4 + 1]) ** 2 + (p[2] - d[i * 4 + 2]) ** 2;
+      if (e < bd) { bd = e; best = k; }
+    });
+    [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]] = [...palRGB[best], 255];
+  }
+  const out = palRGB[palRGB.length - 1];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    if (solid[i]) continue;
+    const near = (x > 0 && solid[i - 1]) || (x < N - 1 && solid[i + 1]) || (y > 0 && solid[i - N]) || (y < N - 1 && solid[i + N]);
+    if (near) [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]] = [...out, 255];
+  }
+  c.putImageData(img, 0, 0);
+}
+
+function sprite(N) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const c = cv.getContext('2d');
+  paint(c, N);
+  toPixels(c, N);
+  return cv;
+}
+
+const big = document.getElementById('big'), scr = document.getElementById('scr');
+big.innerHTML = SIZES.map((n) => `<div class="cell"><b>${n}픽셀</b><canvas id="b${n}" width="${n}" height="${n}"></canvas><p class="verdict">${VERDICT[n]}</p></div>`).join('');
+scr.innerHTML = SIZES.map((n) => `<div class="cell"><b>${n}픽셀</b><canvas class="scr" id="s${n}" width="320" height="180"></canvas><p class="verdict dim">화면 세로의 ${Math.round(n / 180 * 100)}%</p></div>`).join('');
+
+function render() {
+  for (const n of SIZES) {
+    const sp = sprite(n);
+    const b = document.getElementById('b' + n).getContext('2d');
+    b.clearRect(0, 0, n, n); b.drawImage(sp, 0, 0);
+    const s = document.getElementById('s' + n).getContext('2d');
+    // 지금 게임의 바닥 타일 16px
+    for (let y = 0; y < 180; y += 16) for (let x = 0; x < 320; x += 16) {
+      s.fillStyle = (x / 16 + y / 16) % 2 ? '#2a2636' : '#2e2a3a'; s.fillRect(x, y, 16, 16);
+    }
+    s.fillStyle = '#3a2a52'; s.fillRect(70, 140, 12, 11); s.fillRect(240, 120, 12, 11);
+    s.drawImage(sp, 160 - n / 2, Math.max(0, 168 - n));
+  }
+}
+
+const tg = document.getElementById('tg');
+tg.innerHTML = Object.keys(NAMES).map((k) => `<button type="button" id="t-${k}" aria-pressed="true">${NAMES[k]}</button>`).join('');
+tg.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const k = b.id.slice(2);
+  opts[k] = !opts[k];
+  b.setAttribute('aria-pressed', String(opts[k]));
+  render();
+});
+
+document.getElementById('cost').innerHTML = SIZES.map((n) => `<div><span>${n}픽셀</span><div class="bar"><i style="width:${(n * n) / (128 * 128) * 100}%"></i></div><span>${n * n}개 (${(n * n) / 1024}배)</span></div>`).join('');
+
+render();
+}
+</script>
+</body>
+</html>
