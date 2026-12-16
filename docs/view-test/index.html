@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>보이는 범위 비교</title>
-<meta name="claude:search" content="게임 화면에 보이는 범위를 960x540과 1280x720으로 비교하는 페이지. 64픽셀 캐릭터, 48픽셀 타일, 적과 총알을 같은 방에 놓고 화면에 몇 마리가 보이는지, 캐릭터가 얼마나 크게 보이는지 본다. 30x30 판정 상자와 칸 격자 보기.">
+<meta name="claude:search" content="게임 화면에 보이는 범위를 960x540, 1280x720, 1920x1080으로 비교하는 페이지. 64픽셀 캐릭터, 48픽셀 타일, 적과 총알을 같은 방에 놓고 화면에 몇 마리가 보이는지, 캐릭터가 얼마나 크게 보이는지 본다. 30x30 판정 상자와 칸 격자 보기.">
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0f0d17;--panel:#1b1828;--line:#2e2940;--ink:#ece8f4;--dim:#a9a3bb;--crack:#b45cff;--gold:#e8c45a}
@@ -31,8 +31,8 @@ p{margin:0}
 <body>
 <main class="band">
   <div class="wrap">
-    <h1>보이는 범위 비교: 960×540 vs 1280×720</h1>
-    <p class="dim" style="margin-top:10px;max-width:72ch">같은 방, 같은 자리에 캐릭터(64px)와 적 5마리를 놓고 화면에 잘라 보이는 부분만 비교한다. 두 그림은 같은 폭으로 늘려 보여 주므로, 모니터에서 실제로 보이는 느낌과 같다.</p>
+    <h1>보이는 범위 비교: 960 · 1280 · 1920</h1>
+    <p class="dim" style="margin-top:10px;max-width:72ch">같은 방, 같은 자리에 캐릭터(64px)와 적 5마리를 놓고 화면에 잘라 보이는 부분만 비교한다. 세 그림은 같은 폭으로 늘려 보여 주므로, 모니터에서 실제로 보이는 느낌과 같다.</p>
     <div class="toggles" id="tg">
       <button type="button" id="t-grid" aria-pressed="false">칸 격자</button>
       <button type="button" id="t-box" aria-pressed="false">판정 30×30</button>
@@ -46,6 +46,11 @@ p{margin:0}
       <h2>1280 × 720</h2>
       <div class="facts"><span>가로 <b>27칸</b> × 세로 <b>15칸</b></span><span>캐릭터: 화면 세로의 <b>9%</b></span><span>보이는 적 <b id="n1280"></b></span><span>PC 화면에 <b>1.5배</b></span></div>
       <canvas id="v1280" width="1280" height="720"></canvas>
+    </section>
+    <section class="view" style="margin-top:34px">
+      <h2>1920 × 1080</h2>
+      <div class="facts"><span>가로 <b>40칸</b> × 세로 <b>22칸</b></span><span>캐릭터: 화면 세로의 <b>6%</b></span><span>보이는 적 <b id="n1920"></b></span><span>PC 화면에 <b>1배</b> (늘리지 않음)</span></div>
+      <canvas id="v1920" width="1920" height="1080"></canvas>
     </section>
     <p class="note">코드로 그린 임시 그림이다. 적은 임시 모양이고, 주황 점은 오른쪽 적이 쏜 총알이다.</p>
   </div>
@@ -169,12 +174,12 @@ const shooter = spriteOf(64, (c) => E(c, 64, (c) => {
 const hero = spriteOf(64, paint);
 
 // 월드: 48px 타일, 44 x 24칸. 1 = 벽
-const T = 48, W = 44, H = 24;
+const T = 48, W = 48, H = 28;
 const map = [];
 for (let y = 0; y < H; y++) { map.push([]); for (let x = 0; x < W; x++) map[y].push(x === 0 || y === 0 || x === W - 1 || y === H - 1 ? 1 : 0); }
 const block = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) map[j][i] = 1; };
-block(1, 1, 6, 4); block(1, 18, 9, 5); block(36, 1, 7, 3); block(38, 19, 5, 4);
-block(14, 4, 2, 2); block(28, 16, 2, 2); block(29, 5, 3, 1); block(15, 15, 1, 3); block(9, 9, 1, 1); block(34, 11, 1, 1);
+block(3, 3, 6, 4); block(3, 20, 9, 5); block(38, 3, 7, 3); block(40, 21, 5, 4); block(1, 12, 2, 6); block(45, 9, 2, 5);
+block(16, 6, 2, 2); block(30, 18, 2, 2); block(31, 7, 3, 1); block(17, 17, 1, 3); block(11, 11, 1, 1); block(36, 13, 1, 1);
 const world = document.createElement('canvas');
 world.width = W * T; world.height = H * T;
 const wc = world.getContext('2d');
@@ -190,7 +195,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (rnd() < 0.05) { wc.fillStyle = '#5a2f86'; wc.fillRect(px + 10, py + 22, 26, 3); wc.fillRect(px + 22, py + 16, 3, 14); }
   }
 }
-const P = { x: 22 * T, y: 12 * T + 30 };
+const P = { x: 24 * T, y: 14 * T + 30 };
 const foes = [
   { s: imp, dx: 5, dy: -2 }, { s: imp, dx: -7, dy: 3 }, { s: imp, dx: 3, dy: 6.3 },
   { s: shooter, dx: 11.5, dy: 1 }, { s: shooter, dx: -12, dy: -5 },
@@ -216,7 +221,7 @@ function drawView(id, VW, VH, countId) {
   const n = foes.filter((f) => f.x - ox > 8 && f.x - ox < VW - 8 && f.y - oy > 16 && f.y - oy < VH + 20).length;
   document.getElementById(countId).textContent = n + ' / 5마리';
 }
-function render() { drawView('v960', 960, 540, 'n960'); drawView('v1280', 1280, 720, 'n1280'); }
+function render() { drawView('v960', 960, 540, 'n960'); drawView('v1280', 1280, 720, 'n1280'); drawView('v1920', 1920, 1080, 'n1920'); }
 document.getElementById('tg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const k = b.id.slice(2); show[k] = !show[k]; b.setAttribute('aria-pressed', String(show[k])); render();
