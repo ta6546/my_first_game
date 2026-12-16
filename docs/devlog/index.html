@@ -113,7 +113,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
     <div class="text">
       <h1>My First Game<br>개발 기록</h1>
       <p class="lead">균열에 빨려 들어간 평범한 사람이 탑을 오르는 탑뷰 2D 도트 액션 로그라이크. 지금까지 만든 것과 앞으로 만들 것을 여기 모은다.</p>
-      <div class="now">지금 위치 <b>2단계 · 한 판의 흐름</b></div>
+      <div class="now">지금 위치 <b>1단계 · 손맛 (시작 단계)</b></div>
       <div class="btns">
         <a class="btn" href="https://claude.ai/artifact/JoF9NHqJkzYpogfjvXJKUK">게임 해보기</a>
         <a class="btn sub" href="#pending">보류 중인 작업</a>
@@ -210,15 +210,15 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
 <script>
 {
 const steps = [
-  ['손맛', '이동, 공격, 구르기, 적의 공격 예고', 90, '거의 완료'],
-  ['한 판의 흐름', '시작부터 끝까지 이어지는 1층', 50, '절반 · 보류 중 작업이 나머지'],
+  ['손맛', '이동, 공격, 방어, 적, 상호작용의 기본기', 25, '시작 단계 · 기능을 더 늘릴 예정'],
+  ['한 판의 흐름', '시작부터 끝까지 이어지는 1층', 20, '거점과 방 돌파만 · 1층 구조는 보류 중'],
   ['시스템 깊이', '장비, 스킬, 숙련도, 해금', 0, '아직'],
   ['밸런스', '난이도 조절', 0, '아직'],
   ['그림, 소리, UI', '진짜 도트, 효과음, 메뉴', 5, '임시 그림만'],
   ['콘텐츠와 출시', '장소, 적, 스토리, 스팀', 0, '아직'],
 ];
 document.getElementById('steps').innerHTML = steps.map(([n, d, p, s], i) => `
-  <div class="step${i === 1 ? ' cur' : ''}">
+  <div class="step${i === 0 ? ' cur' : ''}">
     <div class="n">${i + 1}. ${n}</div><div class="d">${d}</div>
     <div class="bar"><i style="width:${p}%"></i></div><div class="pct">${s}</div>
   </div>`).join('');
