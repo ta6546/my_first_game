@@ -25,6 +25,9 @@ p{margin:0}
 .toggles button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
 .toggles button[aria-pressed=true]{background:var(--crack);border-color:var(--crack);color:#160a24;font-weight:700}
 .toggles button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+canvas:fullscreen{width:100vw;height:100vh;object-fit:contain;background:#000;border:0;border-radius:0}
+.fs{justify-self:start;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.fs:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .note{font-size:14px;color:var(--dim);margin-top:14px}
 </style>
 </head>
@@ -40,19 +43,22 @@ p{margin:0}
     <section class="view">
       <h2>960 × 540</h2>
       <div class="facts"><span>가로 <b>20칸</b> × 세로 <b>11칸</b></span><span>캐릭터: 화면 세로의 <b>12%</b></span><span>보이는 적 <b id="n960"></b></span><span>PC 화면에 <b>정확히 2배</b></span></div>
+      <button type="button" class="fs" data-fs="v960">전체 화면으로 보기</button>
       <canvas id="v960" width="960" height="540"></canvas>
     </section>
     <section class="view" style="margin-top:34px">
       <h2>1280 × 720</h2>
       <div class="facts"><span>가로 <b>27칸</b> × 세로 <b>15칸</b></span><span>캐릭터: 화면 세로의 <b>9%</b></span><span>보이는 적 <b id="n1280"></b></span><span>PC 화면에 <b>1.5배</b></span></div>
+      <button type="button" class="fs" data-fs="v1280">전체 화면으로 보기</button>
       <canvas id="v1280" width="1280" height="720"></canvas>
     </section>
     <section class="view" style="margin-top:34px">
       <h2>1920 × 1080</h2>
       <div class="facts"><span>가로 <b>40칸</b> × 세로 <b>22칸</b></span><span>캐릭터: 화면 세로의 <b>6%</b></span><span>보이는 적 <b id="n1920"></b></span><span>PC 화면에 <b>1배</b> (늘리지 않음)</span></div>
+      <button type="button" class="fs" data-fs="v1920">전체 화면으로 보기</button>
       <canvas id="v1920" width="1920" height="1080"></canvas>
     </section>
-    <p class="note">코드로 그린 임시 그림이다. 적은 임시 모양이고, 주황 점은 오른쪽 적이 쏜 총알이다.</p>
+    <p class="note">PC에서 "전체 화면으로 보기"를 누르면 게임과 같은 비율로 화면을 꽉 채운다 (Esc로 나가기). 윈도우 화면 배율이 100%가 아니면 1920은 살짝 흐릴 수 있다. 코드로 그린 임시 그림이다. 적은 임시 모양이고, 주황 점은 오른쪽 적이 쏜 총알이다.</p>
   </div>
 </main>
 <script>
@@ -226,6 +232,7 @@ document.getElementById('tg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const k = b.id.slice(2); show[k] = !show[k]; b.setAttribute('aria-pressed', String(show[k])); render();
 });
+document.querySelectorAll('.fs').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.fs).requestFullscreen()));
 render();
 }
 </script>
