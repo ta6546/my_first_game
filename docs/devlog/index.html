@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My First Game 개발 기록</title>
+<meta name="claude:search" content="탑뷰 2D 도트 액션 로그라이크를 만드는 과정을 정리한 개발 기록 페이지. 개발 단계 진행도, 지금 게임에 들어 있는 기능, 버전별 변경 내역, 다음에 할 일을 게임 스크린샷과 함께 보여 준다. 어두운 탑과 보라색 균열 분위기의 데브로그, 패치 노트, 로드맵.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0d17;--bg2:#17142280;--panel:#1b1828;--line:#2e2940;--ink:#ece8f4;--dim:#a9a3bb;--crack:#b45cff;--gold:#e8c45a;--done:#7fd8a8;--wait:#e8c45a;--todo:#6f6a82}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(36px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,36px);margin-bottom:6px}
+h3{font-size:22px}
+p{margin:0}
+a{color:var(--gold)}
+img{max-width:100%;display:block;image-rendering:pixelated;border-radius:6px}
+.dim{color:var(--dim)}
+.lead{font-size:17px;color:var(--dim);max-width:60ch}
+
+/* 첫 화면 */
+.hero{background:radial-gradient(ellipse at 70% 40%,#2a1d45 0,var(--bg) 70%);border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero .text{display:grid;gap:16px}
+.now{display:inline-flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;width:max-content;max-width:100%}
+.now b{color:var(--gold)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--crack);color:#160a24;font-weight:700;text-decoration:none}
+.btn.sub{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--dim);margin-top:8px}
+.shot{border:1px solid var(--line);box-shadow:0 20px 60px #0008}
+
+/* 단계 */
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:20px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
+.step.cur{border-color:var(--crack);box-shadow:0 0 0 1px var(--crack) inset}
+.step .n{font-family:"Do Hyeon",sans-serif;font-size:20px}
+.step .d{font-size:14px;color:var(--dim)}
+.bar{height:8px;background:#0008;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--crack)}
+.step.cur .bar i{background:var(--gold)}
+.pct{font-size:13px;color:var(--dim)}
+
+/* 기능 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:10px;align-content:start}
+.card ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.card li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;font-size:15px}
+.tag{font-size:13px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap;margin-top:2px}
+.t-done{background:#7fd8a822;color:var(--done)}
+.t-wait{background:#e8c45a22;color:var(--wait)}
+.t-todo{background:#6f6a8233;color:#c9c4d8}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:14px;color:var(--dim)}
+
+/* 보류 */
+.pending{background:#1d1630;border-block:1px solid #3d2c5e}
+.pending .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.pending .pics{display:grid;gap:12px}
+.note{border-left:3px solid var(--gold);padding:8px 14px;background:#e8c45a12;border-radius:0 8px 8px 0;font-size:15px}
+
+/* 버전 기록 */
+.log{display:grid;gap:0;margin-top:20px;border-left:2px solid var(--line);margin-left:8px}
+.ver{position:relative;padding:0 0 26px 26px}
+.ver::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--crack)}
+.ver.wait::before{background:var(--gold)}
+.ver.old::before{background:var(--todo)}
+.ver .h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.ver .h h3{font-size:22px}
+.ver ul{margin:8px 0 0;padding-left:18px;color:var(--dim)}
+.ver li{margin:3px 0}
+
+/* 테스트 */
+.tests{display:grid;gap:10px;margin-top:18px}
+.trow{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;align-items:center}
+.trow .lab{font-size:15px}
+.tbars{display:grid;gap:4px}
+.tb{display:grid;grid-template-columns:4.2em minmax(0,1fr) 2.6em;gap:8px;align-items:center;font-size:13px;color:var(--dim)}
+.tb .bar{height:10px}
+.tb .bar i{background:var(--crack)}
+
+/* 다음 */
+.next{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+ol.plan{margin:14px 0 0;padding:0;list-style:none;counter-reset:p;display:grid;gap:10px}
+ol.plan li{counter-increment:p;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+ol.plan li::before{content:counter(p);font-family:"Do Hyeon",sans-serif;font-size:22px;color:var(--gold)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details ul{margin:8px 0 0;padding-left:18px;color:var(--dim)}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+
+@media(max-width:900px){
+  .hero .wrap,.pending .wrap,.next{grid-template-columns:minmax(0,1fr)}
+  .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trow{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="text">
+      <h1>My First Game<br>개발 기록</h1>
+      <p class="lead">균열에 빨려 들어간 평범한 사람이 탑을 오르는 탑뷰 2D 도트 액션 로그라이크. 지금까지 만든 것과 앞으로 만들 것을 여기 모은다.</p>
+      <div class="now">지금 위치 <b>2단계 · 한 판의 흐름</b></div>
+      <div class="btns">
+        <a class="btn" href="https://claude.ai/artifact/JoF9NHqJkzYpogfjvXJKUK">게임 해보기</a>
+        <a class="btn sub" href="#pending">보류 중인 작업</a>
+      </div>
+      <p class="dim" style="font-size:14px" id="updated">마지막 정리: 2026년 12월 16일</p>
+    </div>
+    <figure>
+      <img class="shot" src="img/boss.png" alt="보스 문지기가 보라색 충격파를 퍼뜨리고, 플레이어가 구르기로 빠져나가는 장면">
+      <figcaption>1층 보스 문지기의 충격파를 구르기로 피하는 장면 (보류 중인 작업)</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band" id="stages">
+  <div class="wrap">
+    <h2>개발 단계</h2>
+    <p class="lead">성공한 로그라이크들이 보통 밟는 순서. 손맛을 먼저 증명하고, 한 판을 완성하고, 한 구간을 완성품처럼 다듬은 뒤 콘텐츠를 늘린다.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section class="band" id="features" style="background:var(--bg2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <h2>지금 게임에 있는 것</h2>
+    <div class="legend"><span><span class="tag t-done">완료</span> 저장소와 게임 링크에 올라감</span><span><span class="tag t-wait">보류 중</span> 만들었지만 유지할지 미정</span></div>
+    <div class="grid" id="feat"></div>
+  </div>
+</section>
+
+<section class="band pending" id="pending">
+  <div class="wrap">
+    <div style="display:grid;gap:14px">
+      <h2>보류 중인 작업 (v0.8 후보)</h2>
+      <p class="note">개발 순서를 이야기하던 중에 먼저 만들어 버린 작업. 아직 커밋하지 않았고 게임 링크에도 올리지 않았다. <b>유지할지 되돌릴지 정해야 한다.</b></p>
+      <h3>손맛 작업</h3>
+      <ul class="dim" style="margin:0;padding-left:18px">
+        <li>코드로 만든 효과음 (공격, 타격, 총, 구르기, 패링, 피격, 공격 예고음). M 키로 끄기</li>
+        <li>때리는 순간 아주 짧게 멈추는 히트스톱, 휘두를 때 한 발짝 전진</li>
+        <li>맞은 적이 찌그러졌다 돌아오는 반응</li>
+        <li>입력 예약: 조금 일찍 눌러도 가능해지자마자 실행. 공격은 누르고 있으면 연속</li>
+        <li>걸을 때 몸 흔들림, 카메라가 조준 방향을 살짝 앞서 봄</li>
+        <li>적이 바닥의 보라색 균열에서 기어 나오는 등장 연출</li>
+      </ul>
+      <h3>1층 구조</h3>
+      <ul class="dim" style="margin:0;padding-left:18px">
+        <li>방 5개 → 보스방. 화면 위에 "1층 · 방 3"처럼 표시</li>
+        <li>방을 넘어갈 때 문 2개 중 선택: 붕대(체력 +3), 최대 체력 +1, 무기 교체, 좋은 특성 하나</li>
+        <li>보스 문지기: 내려찍기, 돌진(벽에 부딪히면 기절), 충격파. 체력이 절반이면 분노해 졸개 소환. 체력 막대</li>
+        <li>보스를 쓰러뜨리면 "1층 돌파" 화면에 기록(누구였는지, 시간, 쓰러뜨린 적, 맞은 횟수)</li>
+      </ul>
+      <p class="dim" style="font-size:14px">브라우저 확인에서 오류 없이 작동. 봇 자동 테스트는 끝까지 돌리지 않음.</p>
+    </div>
+    <div class="pics">
+      <figure><img class="shot" src="img/doors.png" alt="방을 정리한 뒤 문 위에 보상 아이콘이 걸려 있고, 화면 아래에 보상 설명이 뜬 장면"><figcaption>문 위의 보상 아이콘과 설명</figcaption></figure>
+      <figure><img class="shot" src="img/combat.png" alt="각목을 휘두르는 플레이어와 다가오는 잡귀들"><figcaption>각목 휘두르기와 잡귀</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="log">
+  <div class="wrap">
+    <h2>버전 기록</h2>
+    <div class="log" id="vers"></div>
+  </div>
+</section>
+
+<section class="band" id="tests" style="background:var(--bg2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <h2>봇 테스트: 권총만 너무 쉽다</h2>
+    <p class="lead">v0.7 자동 테스트. 직업과 봇 조합마다 10판, 8번 방까지 가면 클리어. 막대는 평균 도달 방. 초보 봇도 권총으로는 모두 클리어했고, 근접 무기는 고수 봇만 클리어했다.</p>
+    <div class="tests" id="tbl"></div>
+  </div>
+</section>
+
+<section class="band" id="next">
+  <div class="wrap next">
+    <div>
+      <h2>다음에 할 것</h2>
+      <p class="dim">만들기 전에는 항상 "시작해주세요"로 허락을 받는다.</p>
+      <ol class="plan" id="plan"></ol>
+    </div>
+    <div>
+      <h2>아이디어 창고</h2>
+      <p class="dim">기획 메모에 적어 둔 것. 기본 한 판이 재미있다는 확인이 된 뒤에 꺼낸다.</p>
+      <div id="ideas"></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">개발 기록은 저장소의 <code>docs/devlog</code>에 있고, 기능이 바뀔 때마다 함께 고친다. 자세한 설정과 스토리는 <code>docs/기획메모.md</code>.</div>
+</footer>
+
+<script>
+{
+const steps = [
+  ['손맛', '이동, 공격, 구르기, 적의 공격 예고', 90, '거의 완료'],
+  ['한 판의 흐름', '시작부터 끝까지 이어지는 1층', 50, '절반 · 보류 중 작업이 나머지'],
+  ['시스템 깊이', '장비, 스킬, 숙련도, 해금', 0, '아직'],
+  ['밸런스', '난이도 조절', 0, '아직'],
+  ['그림, 소리, UI', '진짜 도트, 효과음, 메뉴', 5, '임시 그림만'],
+  ['콘텐츠와 출시', '장소, 적, 스토리, 스팀', 0, '아직'],
+];
+document.getElementById('steps').innerHTML = steps.map(([n, d, p, s], i) => `
+  <div class="step${i === 1 ? ' cur' : ''}">
+    <div class="n">${i + 1}. ${n}</div><div class="d">${d}</div>
+    <div class="bar"><i style="width:${p}%"></i></div><div class="pct">${s}</div>
+  </div>`).join('');
+
+const T = { done: ['완료', 't-done'], wait: ['보류 중', 't-wait'] };
+const feat = [
+  ['전투', [
+    ['done', 'WASD 이동, 마우스 조준 (T 자동 조준은 조준만)'],
+    ['done', '구르기: 무적 시간, 한 바퀴 도는 모습과 잔상'],
+    ['done', '적의 공격 예고: 느낌표, 빨간 범위'],
+    ['done', '태블릿용 키보드 조작: J 공격, K 무기 기술'],
+    ['wait', '효과음, 히트스톱, 입력 예약 등 손맛 작업'],
+  ]],
+  ['무기와 우클릭 기술', [
+    ['done', '각목 (근접) · 밀치기: 공격하려던 적을 끊는다'],
+    ['done', '권총 · 정조준: 멈춰 조준 후 관통하는 강한 한 발'],
+    ['done', '식칼 (근접, 빠름) · 패링: 성공하면 잠깐 모든 공격을 막는다'],
+    ['wait', '문 보상으로 판 도중 무기 교체'],
+  ]],
+  ['적', [
+    ['done', '잡귀: 멈칫한 뒤 직선 돌진'],
+    ['done', '덩치: 앞쪽을 내려찍음, 피해 2'],
+    ['wait', '보스 문지기: 내려찍기, 돌진, 충격파, 분노'],
+    ['wait', '균열에서 기어 나오는 등장'],
+  ]],
+  ['거점과 캐릭터', [
+    ['done', '거점(탑 입구): 게시판, 허수아비, 탑 입구'],
+    ['done', '캐릭터 만들기: 직업 3, 나이 3, 특성 8, 포인트'],
+    ['done', '죽으면 거점으로. 부활 없음'],
+    ['wait', '1층 구조: 방 5개, 문 선택, 보스, 돌파 화면'],
+  ]],
+  ['테스트 도구', [
+    ['done', '자동 플레이 봇 3종: 막무가내, 초보, 고수 (B 키로 구경)'],
+    ['done', '화면 없이 빠르게 여러 판을 돌리는 자동 테스트와 보고서'],
+    ['done', '버그 검사: 방 밖으로 나감, 벽에 끼임, 오래 막힘'],
+  ]],
+];
+document.getElementById('feat').innerHTML = feat.map(([h, items]) => `
+  <div class="card"><h3>${h}</h3><ul>${items.map(([s, t]) => `<li><span class="tag ${T[s][1]}">${T[s][0]}</span><span>${t}</span></li>`).join('')}</ul></div>`).join('');
+
+const vers = [
+  ['wait', 'v0.8 후보', '보류 중', ['손맛 작업 (효과음, 히트스톱, 입력 예약, 등장 연출)', '1층 구조 (문 보상, 보스 문지기, 돌파 화면)']],
+  ['', 'v0.7', '12월 14일', ['거점(탑 입구)에서 시작', '캐릭터 만들기: 직업, 나이, 특성', '무기 3종과 우클릭 기술. 패링은 식칼에만', '자동 테스트가 직업 3 × 봇 3을 돌림']],
+  ['', 'v0.6', '12월 14일', ['패링 성공 후 잠깐 모든 공격을 막는 방식으로 변경 (막는 동안 이동만)', '문 칸에 들어가야 다음 방으로 넘어가게 수정', '조준이 갱신되지 않던 버그 수정 (명중률 7% → 85%)', '자동 플레이 봇 3종과 자동 테스트 실행기']],
+  ['', 'v0.5', '12월 14일', ['기본 공격을 권총으로 (초당 2발)', '구르기에 한 바퀴 회전과 잔상']],
+  ['', 'v0.4', '12월 14일', ['탑뷰 도트 액션 로그라이크로 새 출발', '이동, 공격, 구르기, 패링, 잡귀와 덩치, 방 돌파']],
+  ['old', 'v0.2 ~ 0.3', '12월 14일', ['3D 카메라 실험 (회전 쿼터뷰, 등 뒤 3인칭, 거리 흐림)', '좀보이드풍 생존 게임 아이디어는 다음 작품으로 보류']],
+  ['old', 'v0.1', '12월 14일', ['Phaser 4 + TypeScript + Vite로 프로젝트 시작']],
+];
+document.getElementById('vers').innerHTML = vers.map(([c, v, d, items]) => `
+  <div class="ver ${c}"><div class="h"><h3>${v}</h3><span class="dim">${d}</span></div><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></div>`).join('');
+
+const tests = [
+  ['시민 · 각목', [2, 4.2, 8]],
+  ['경찰 · 권총', [1.1, 8, 8]],
+  ['요리사 · 식칼', [1.3, 3.9, 8]],
+];
+const bots = ['막무가내', '초보', '고수'];
+document.getElementById('tbl').innerHTML = tests.map(([job, v]) => `
+  <div class="trow"><div class="lab">${job}</div><div class="tbars">${v.map((x, i) => `
+    <div class="tb"><span>${bots[i]}</span><div class="bar"><i style="width:${x / 8 * 100}%"></i></div><span>${x}</span></div>`).join('')}</div></div>`).join('');
+
+const plan = [
+  ['보류 중인 작업 결정', '손맛 작업과 1층 구조를 유지할지, 일부만 남길지, 되돌릴지'],
+  ['1층을 직접 해보고 느낌 말하기', '제일 아쉬운 것부터 고친다. 플레이가 다음 할 일을 알려 준다'],
+  ['밸런스 1차', '권총이 너무 쉬움, 근접 봇이 벽에 자주 낌'],
+  ['랜덤 캐릭터와 무한 리롤', '커스텀은 숨겨진 기능으로'],
+  ['1층을 완성품처럼', '진짜 도트 그림, 소리, UI. 나중에 체험판과 스팀 스크린샷이 된다'],
+];
+document.getElementById('plan').innerHTML = plan.map(([h, d]) => `<li><div><b>${h}</b><br><span class="dim">${d}</span></div></li>`).join('');
+
+const ideas = [
+  ['부상 시스템', ['출혈, 다리 부상, 팔 부상이 이동과 공격에 영향', '붕대, 부목 같은 치료 아이템이 보상 선택과 연결', '악순환을 막도록 불편할 정도로만']],
+  ['여러 번 하게 만드는 구조', ['클리어해도 탑이 다시 만들어지는 스토리 루프, 진엔딩은 여러 번 클리어', '골드 강화 대신 정보가 쌓여 새 직업과 장비가 풀림', '탑에서 구한 사람들로 자라는 거점', '운명 모드(리롤과 커스텀 불가), 균열 깊이(난이도)']],
+  ['장소', ['처음엔 인위적인 공간, 점점 길, 지하철, 박물관 같은 현실 장소가 섞임', '회차는 어떤 장소가 있는지, 높이는 얼마나 뒤틀렸는지']],
+  ['세계관과 스토리', ['전조 → 대도시의 거대한 균열 → 사람들이 사라짐 → 주인공도 빨려 들어감', '균열에서는 아무도 나가지 못한다. 단 한 명의 예외', '그 사람이 장본인: 왼손 파괴로 균열을, 오른손 창조로 탑을 만듦', '최종 보스는 그 사람. 먼 과거엔 개척자였다 (프리퀄 떡밥)']],
+];
+document.getElementById('ideas').innerHTML = ideas.map(([h, items]) => `<details><summary>${h}</summary><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></details>`).join('');
+}
+</script>
+</body>
+</html>
