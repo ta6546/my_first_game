@@ -14,8 +14,8 @@
       #hp i { width: 14px; height: 14px; background: #3a2030; clip-path: polygon(50% 100%, 0 40%, 15% 8%, 50% 25%, 85% 8%, 100% 40%); }
       #hp i.on { background: #e8455a; }
       #top span { background: #0c0b12b0; padding: 3px 8px; border-radius: 6px; }
-      #auto, #bot { color: #7d7a8c; }
-      #auto.on, #bot.on { color: #1a1408; background: #e8c45a; }
+      #auto { color: #7d7a8c; }
+      #auto.on { color: #1a1408; background: #e8c45a; }
       #char { color: #c99bff; }
       #toasts { position: absolute; top: 42px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; }
       #toasts div { background: #0c0b12c0; padding: 4px 12px; border-radius: 6px; transition: opacity 0.4s; }
@@ -31,21 +31,6 @@
       #overlay td:first-child { color: #e8c45a; white-space: nowrap; }
       .main { font: inherit; font-size: 16px; padding: 10px 28px; border-radius: 8px; border: 0; background: #9b4dff; color: #fff; font-weight: 700; cursor: pointer; }
       .main:disabled { background: #4a4458; color: #8a8698; cursor: default; }
-      #creator { display: none; }
-      #creator .card { max-width: 720px; width: 100%; text-align: left; }
-      #creator h2 { font-size: 15px; color: #e8c45a; margin: 14px 0 6px; }
-      #creator .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-      #creator .grid button { font: inherit; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3548; background: #1f1c2a; color: #e8e6f0; cursor: pointer; min-height: 44px; }
-      #creator .grid button.on { border-color: #c99bff; background: #2e2342; }
-      #creator .grid button.bad b i { color: #8fd88f; }
-      #creator .grid button b { display: block; font-size: 15px; }
-      #creator .grid button b i { font-style: normal; color: #f0a0a0; font-size: 13px; }
-      #creator small { color: #a8a4b8; font-size: 12px; line-height: 1.4; display: block; }
-      #creator .bar { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-      #cPoints { font-weight: 700; margin-right: auto; }
-      #cPoints.neg { color: #f06070; }
-      #creator .sub { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid #3a3548; background: transparent; color: #c4c0d4; cursor: pointer; }
-      #creator .sub:disabled { opacity: 0.4; cursor: default; }
     </style>
   </head>
   <body>
@@ -54,44 +39,23 @@
       <div id="top">
         <div id="hp"></div>
         <span id="room"></span>
-        <span id="left"></span>
         <span id="char"></span>
         <span id="auto">T 자동 조준</span>
-        <span id="bot">B 봇</span>
       </div>
       <div id="toasts"></div>
       <div id="prompt"></div>
-      <div id="help"><span>WASD 이동 · 좌클릭/J 공격 · 우클릭/K 무기 기술 · Space 구르기 · F 상호작용 · T 자동 조준 · B 봇</span></div>
+      <div id="help"><span>WASD 이동 · 좌클릭/J 주먹 · Space 구르기 · T 자동 조준</span></div>
       <div id="overlay" class="modal">
         <div class="card">
           <h1 id="ovTitle">균열 앞 거점</h1>
-          <p id="ovText">어느 날 세계 곳곳에 균열이 생기고 사람들이 사라지기 시작했다. 탑에 들어가기 전, 거점의 <b>게시판</b>에서 누구로 도전할지 정하고 <b>허수아비</b>로 무기를 시험해 보자.</p>
+          <p id="ovText">어느 날 세계 곳곳에 균열이 생기고 사람들이 사라지기 시작했다. 탑 입구는 아직 막혀 있다. 거점의 <b>허수아비</b>로 맨손 싸움을 시험해 보자.</p>
           <table id="ovHelp">
             <tr><td>WASD</td><td>이동</td></tr>
-            <tr><td>좌클릭 / J</td><td>공격 (무기마다 다름)</td></tr>
-            <tr><td>우클릭 / K</td><td>무기 기술: 각목 밀치기, 권총 정조준, 식칼 패링</td></tr>
+            <tr><td>좌클릭 / J</td><td>주먹 (오래 쉬지 않고 치면 팔이 지친다)</td></tr>
             <tr><td>Space</td><td>구르기 (구르는 동안 무적)</td></tr>
-            <tr><td>F</td><td>상호작용 (게시판, 탑 입구)</td></tr>
-            <tr><td>T / B</td><td>자동 조준 / 봇 구경</td></tr>
+            <tr><td>T</td><td>자동 조준</td></tr>
           </table>
           <button id="ovBtn" class="main">시작</button>
-        </div>
-      </div>
-      <div id="creator" class="modal">
-        <div class="card">
-          <h1>누구로 도전할까</h1>
-          <h2>직업</h2>
-          <div class="grid" id="cJobs"></div>
-          <h2>나이</h2>
-          <div class="grid" id="cAges"></div>
-          <h2>특성 (좋은 특성은 포인트를 쓰고, 나쁜 특성은 포인트를 받는다)</h2>
-          <div class="grid" id="cTraits"></div>
-          <div class="bar">
-            <span id="cPoints"></span>
-            <button id="cLast" class="sub">지난번 설정</button>
-            <button id="cCancel" class="sub">취소 (Esc)</button>
-            <button id="cOk" class="main">이 사람으로</button>
-          </div>
         </div>
       </div>
     </div>

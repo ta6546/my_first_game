@@ -1,107 +1,76 @@
-// 캐릭터 만들기: 직업, 나이, 특성. 그리고 그 조합으로 계산되는 능력치.
+// 능력치 뼈대: 몸의 기본 능력치 + 손에 든 것 + 덧붙는 효과(Mod)를 한 곳에서 계산한다.
+// 나중에 장비, 나이, 특성, 부상, 숙련도도 Mod로 더하면 된다.
 
-export type WeaponId = 'bat' | 'pistol' | 'knife';
-export type AltId = 'push' | 'aim' | 'parry';
+export type StatKey = 'maxHp' | 'speed' | 'rollCd' | 'atkCd' | 'dmg' | 'range' | 'arc';
+export type Stats = Record<StatKey, number>;
 
-export interface Weapon {
+/** 능력치에 덧붙는 효과. add를 먼저 더하고, 그다음 mul을 곱한다 */
+export interface Mod {
+  from: string; // 어디서 왔는지 (예: '팔 피로')
+  stat: StatKey;
+  add?: number;
+  mul?: number;
+}
+
+/** 손에 든 것. 장비가 생기면 여기에 항목이 늘어난다 */
+export interface Hand {
+  id: string;
   name: string;
-  type: 'melee' | 'gun';
-  cd: number; // 공격 간격 (초)
+  atkCd: number; // 공격 간격 (초)
   dmg: number;
-  range: number; // 근접: 닿는 거리 / 총: 사거리
-  arc: number; // 근접: 휘두르는 각도의 절반 (라디안)
-  knock: number;
-  alt: AltId; // 우클릭
-  altCd: number;
+  range: number; // 닿는 거리
+  arc: number; // 휘두르는 각도의 절반 (라디안)
 }
 
-export const WEAPONS: Record<WeaponId, Weapon> = {
-  bat: { name: '각목', type: 'melee', cd: 0.55, dmg: 2, range: 26, arc: 1.1, knock: 170, alt: 'push', altCd: 1.2 },
-  pistol: { name: '권총', type: 'gun', cd: 0.5, dmg: 1, range: 224, arc: 0, knock: 60, alt: 'aim', altCd: 1.5 },
-  knife: { name: '식칼', type: 'melee', cd: 0.3, dmg: 1, range: 20, arc: 0.9, knock: 90, alt: 'parry', altCd: 1.6 },
+export const HANDS: Record<string, Hand> = {
+  // 맨손 주먹: 짧은 사거리, 피해 1, 초당 2.5회
+  fist: { id: 'fist', name: '맨손', atkCd: 0.4, dmg: 1, range: 16, arc: 0.7 },
 };
 
-export const ALT_NAMES: Record<AltId, string> = { push: '밀치기', aim: '정조준 사격', parry: '패링' };
+/** 지금 캐릭터: 20대, 특성 없음 (캐릭터 만들기는 나중에) */
+export const CHARACTER = { label: '20대' };
+const BODY = { maxHp: 6, speed: 110, rollCd: 0.51 };
 
-export type JobId = 'citizen' | 'police' | 'chef';
-export const JOBS: Record<JobId, { name: string; weapon: WeaponId; points: number; perk: string }> = {
-  citizen: { name: '시민', weapon: 'bat', points: 8, perk: '특별한 재주는 없지만 특성 포인트가 많다' },
-  police: { name: '경찰', weapon: 'pistol', points: 3, perk: '사격 훈련: 사격 간격 -10%' },
-  chef: { name: '요리사', weapon: 'knife', points: 5, perk: '칼질 숙련: 근접 공격 간격 -15%' },
+export function calcStats(hand: Hand, mods: Mod[] = []): Stats {
+  const s: Stats = { ...BODY, atkCd: hand.atkCd, dmg: hand.dmg, range: hand.range, arc: hand.arc };
+  for (const m of mods) if (m.add) s[m.stat] += m.add;
+  for (const m of mods) if (m.mul !== undefined) s[m.stat] *= m.mul;
+  return s;
+}
+
+// ───────────── 팔 피로 ─────────────
+// 주먹 1번에 부담 +1, 부담은 늘 초당 0.5씩 빠진다.
+// 쉬지 않고 치면(초당 2.5회) 7초쯤 부담 14에서 피로가 시작되고, 5초를 더 치면 24에서 최대(50% 감소).
+// 1.2초 동안 안 치면 빨리 빠져서, 최대 부담도 쉬기 시작해 3초면 다 풀린다.
+export const FATIGUE = {
+  perPunch: 1,
+  drain: 0.5,
+  restAfter: 1.2,
+  fullRest: 3,
+  start: 14,
+  max: 24,
+  maxPenalty: 0.5,
 };
+const REST_DRAIN = (FATIGUE.max - FATIGUE.drain * FATIGUE.restAfter) / (FATIGUE.fullRest - FATIGUE.restAfter);
 
-export type AgeId = 'young' | 'mid' | 'old';
-export const AGES: Record<AgeId, { name: string; points: number; maxHp: number; rollMul: number; desc: string }> = {
-  young: { name: '20대', points: -2, maxHp: 0, rollMul: 0.85, desc: '몸이 가볍다: 구르기 쿨타임 -15%, 특성 포인트 -2' },
-  mid: { name: '40대', points: 0, maxHp: 0, rollMul: 1, desc: '보통' },
-  old: { name: '60대 이상', points: 4, maxHp: -1, rollMul: 1.25, desc: '경험이 많다: 특성 포인트 +4, 대신 최대 체력 -1, 구르기 쿨타임 +25%' },
-};
-
-export type TraitId = 'agile' | 'tough' | 'calm' | 'resilient' | 'frail' | 'sluggish' | 'unlucky' | 'coward';
-export const TRAITS: { id: TraitId; name: string; cost: number; desc: string }[] = [
-  { id: 'agile', name: '날렵함', cost: 3, desc: '구르기 쿨타임 -20%' },
-  { id: 'tough', name: '튼튼함', cost: 3, desc: '최대 체력 +1' },
-  { id: 'calm', name: '침착함', cost: 4, desc: '패링 판정 시간 +0.08초' },
-  { id: 'resilient', name: '회복력', cost: 3, desc: '다음 방으로 갈 때 회복량 +1' },
-  { id: 'frail', name: '허약함', cost: -3, desc: '최대 체력 -1' },
-  { id: 'sluggish', name: '둔함', cost: -2, desc: '구르기 쿨타임 +20%' },
-  { id: 'unlucky', name: '불운', cost: -2, desc: '다음 방으로 갈 때 절반의 확률로 회복을 못 함' },
-  { id: 'coward', name: '겁쟁이', cost: -2, desc: '맞으면 1초 동안 이동 속도 -40%' },
-];
-
-export interface Character {
-  job: JobId;
-  age: AgeId;
-  traits: TraitId[];
+/** 쉰 시간(restT)에 따라 부담을 줄인다 */
+export function drainLoad(load: number, restT: number, dt: number) {
+  const rate = restT >= FATIGUE.restAfter ? REST_DRAIN : FATIGUE.drain;
+  return Math.max(0, load - rate * dt);
 }
 
-export function pointsLeft(c: Character) {
-  return JOBS[c.job].points + AGES[c.age].points - c.traits.reduce((s, t) => s + TRAITS.find((x) => x.id === t)!.cost, 0);
+/** 부담에 따른 감소 비율 (0 ~ 0.5) */
+export function fatiguePenalty(load: number) {
+  const t = (load - FATIGUE.start) / (FATIGUE.max - FATIGUE.start);
+  return Math.min(1, Math.max(0, t)) * FATIGUE.maxPenalty;
 }
 
-/** 캐릭터 조합으로 실제 능력치를 계산한다 */
-export function statsOf(c: Character) {
-  const has = (t: TraitId) => c.traits.includes(t);
-  const weapon = { ...WEAPONS[JOBS[c.job].weapon] };
-  if (c.job === 'police') weapon.cd *= 0.9;
-  if (c.job === 'chef') weapon.cd *= 0.85;
-  return {
-    weapon,
-    maxHp: 6 + AGES[c.age].maxHp + (has('tough') ? 1 : 0) - (has('frail') ? 1 : 0),
-    rollCd: 0.6 * AGES[c.age].rollMul * (has('agile') ? 0.8 : 1) * (has('sluggish') ? 1.2 : 1),
-    parryWindow: 0.2 + (has('calm') ? 0.08 : 0),
-    roomHeal: 1 + (has('resilient') ? 1 : 0),
-    unlucky: has('unlucky'),
-    coward: has('coward'),
-  };
-}
-export type Stats = ReturnType<typeof statsOf>;
-
-export function describe(c: Character) {
-  const t = c.traits.map((id) => TRAITS.find((x) => x.id === id)!.name);
-  return [JOBS[c.job].name, AGES[c.age].name, ...t].join(' · ');
-}
-
-// 지금 고른 캐릭터. 브라우저에 저장해 두고 "지난번 설정"으로 불러온다.
-const KEY = 'myfirstgame.character';
-export let current: Character = { job: 'citizen', age: 'mid', traits: [] };
-export let last: Character | null = null;
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  if (saved && JOBS[saved.job as JobId] && AGES[saved.age as AgeId]) {
-    last = saved;
-    current = saved;
-  }
-} catch {
-  /* 저장소를 못 쓰는 환경 */
-}
-
-export function setCharacter(c: Character) {
-  current = c;
-  last = c;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(c));
-  } catch {
-    /* 무시 */
-  }
+/** 피로를 능력치 효과로: 공격 속도와 위력이 함께 줄어든다 */
+export function fatigueMods(load: number): Mod[] {
+  const p = fatiguePenalty(load);
+  if (p <= 0) return [];
+  return [
+    { from: '팔 피로', stat: 'atkCd', mul: 1 / (1 - p) },
+    { from: '팔 피로', stat: 'dmg', mul: 1 - p },
+  ];
 }

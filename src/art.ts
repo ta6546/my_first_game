@@ -86,77 +86,9 @@ function hero(scene: Phaser.Scene) {
 export function makeArt(scene: Phaser.Scene) {
   hero(scene);
 
-  // 잡귀: 작고 빠른 그림자 괴물
-  pixel(scene, 'imp', [
-    '..k......k..',
-    '..kk....kk..',
-    '..kkkkkkkk..',
-    '.kkkkkkkkkk.',
-    '.kkeekkeekk.',
-    '.kkkkkkkkkk.',
-    'kkkkmmmmkkkk',
-    'kkkkkkkkkkkk',
-    '.kkkkkkkkkk.',
-    '.k.kk..kk.k.',
-    '.k..k..k..k.',
-  ], { k: '#3a2a52', e: '#ff5ad8', m: '#9b4dff' });
-
-  // 덩치: 느리고 강한 돌덩이 괴물
-  pixel(scene, 'brute', [
-    '......gggggggg......',
-    '.....gggggggggg.....',
-    '.....ggeggggegg.....',
-    '.....gggggggggg.....',
-    '......gmmmmmmg......',
-    '...gggggggggggggg...',
-    '..gggGggggggggGggg..',
-    '.gggGGgggcgggGGggg..',
-    '.ggGGgggcggggGGggg..',
-    '.gg.GggggcgggGg.gg..',
-    '.gg.GgggggcggGg.gg..',
-    '.hh.GggggggggGg.hh..',
-    '.hh..gggggggggg.hh..',
-    '.....ggg....ggg.....',
-    '.....ggg....ggg.....',
-    '....GGGG....GGGG....',
-  ], { g: '#6b6478', G: '#4a4456', e: '#ffcc33', m: '#2a1f2a', c: '#b45cff', h: '#7d7690' });
-
-  pixel(scene, 'alert', ['.rr.', '.rr.', '.rr.', '.rr.', '....', '.rr.'], { r: '#ff4040' });
-  pixel(scene, 'star', ['..y..', '.yyy.', 'yyyyy', '.yyy.', '..y..'], { y: '#ffe680' });
-  pixel(scene, 'spark', [
-    '....w....',
-    '....w....',
-    '..w.w.w..',
-    '...www...',
-    'wwwwwwwww',
-    '...www...',
-    '..w.w.w..',
-    '....w....',
-    '....w....',
-  ], { w: '#ffffff' });
-  pixel(scene, 'bit', ['ww', 'ww'], { w: '#ffffff' });
-  // 권총 (오른쪽을 겨눈 모양), 총알, 총구 불꽃, 흙먼지
-  pixel(scene, 'gun', ['gggggg.', 'gGGGGGg', '.gg....', '.gg....'], { g: '#26262e', G: '#5c5c6a' });
-  pixel(scene, 'bullet', ['yyyy', 'yyyy'], { y: '#ffe680' });
+  // 흙먼지 (구르기)
   pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });
-  // 근접 무기: 각목, 식칼 (오른쪽을 향한 모양)
-  pixel(scene, 'bat', ['hhhwwwwwwww', 'hhhwwwwwwwW', '...WWWWWWW.'], { h: '#5a3a22', w: '#b08850', W: '#8a6a3a' });
-  pixel(scene, 'knife', ['hhh.sssss.', 'hhhssssssS', '....SSSS..'], { h: '#3a2a20', s: '#e0e4ec', S: '#a0a8b8' });
-  // 거점: 게시판, 허수아비
-  pixel(scene, 'board', [
-    '.bbbbbbbbbbbbbb.',
-    'bppppppppppppppb',
-    'bpwwwp.pyyp.wwpb',
-    'bpwwwp.pyyp.wwpb',
-    'bp...pwwwwp....b',
-    'bpyy.pwwwwp.wwpb',
-    'bpyy.p....p.wwpb',
-    'bppppppppppppppb',
-    '.bbbbbbbbbbbbbb.',
-    '...bb......bb...',
-    '...bb......bb...',
-    '...bb......bb...',
-  ], { b: '#5a3a22', p: '#a07a4a', w: '#e8e4d8', y: '#e8c45a' });
+  // 거점: 허수아비
   pixel(scene, 'dummy', [
     '....yyyy....',
     '...yyyyyy...',
@@ -228,7 +160,7 @@ export function makeArt(scene: Phaser.Scene) {
     tex.refresh();
   }
 
-  // 문: 닫힘(보랏빛 봉인) / 열림(어두운 통로)
+  // 문: 닫힘(보랏빛 봉인). 탑 입구는 지금 막혀 있다
   {
     const { tex, ctx } = canvas(scene, 'door_closed', 16, 16);
     ctx.fillStyle = '#2a1840';
@@ -237,14 +169,6 @@ export function makeArt(scene: Phaser.Scene) {
     for (let y = 0; y < 16; y += 3) ctx.fillRect((y * 5) % 16, y, 6, 1);
     ctx.fillStyle = '#c99bff';
     ctx.fillRect(0, 0, 16, 1);
-    tex.refresh();
-  }
-  {
-    const { tex, ctx } = canvas(scene, 'door_open', 16, 16);
-    ctx.fillStyle = '#0c0b12';
-    ctx.fillRect(0, 0, 16, 16);
-    ctx.fillStyle = '#1b1a26';
-    ctx.fillRect(0, 12, 16, 4);
     tex.refresh();
   }
 }
