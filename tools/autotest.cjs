@@ -10,6 +10,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const RUNS = Number(process.argv[2] ?? 10);
+const ROOMS = 8;
 const PORT = 4174;
 const BOTS = { random: '막무가내', novice: '초보', expert: '고수' };
 const JOBS = { citizen: '시민(각목)', police: '경찰(권총)', chef: '요리사(식칼)' };
@@ -26,7 +27,7 @@ async function main() {
       const page = await browser.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      await page.goto(`http://localhost:${PORT}/?test=${bot}&runs=${RUNS}&job=${job}`);
+      await page.goto(`http://localhost:${PORT}/?test=${bot}&runs=${RUNS}&rooms=${ROOMS}&job=${job}`);
       await page.waitForFunction(() => window.__test && window.__test.done, null, { timeout: 15 * 60 * 1000, polling: 500 });
       const results = await page.evaluate(() => window.__test.results);
       return { job, bot, results, errors };
@@ -50,7 +51,7 @@ const f1 = (n) => Math.round(n * 10) / 10;
 function report(all, secs) {
   const L = [];
   L.push(`# 자동 테스트 보고서`, '');
-  L.push(`- 직업 × 봇마다 ${RUNS}판 (직업은 40대, 특성 없음), 1층 보스(6번 방)를 쓰러뜨리면 클리어. 걸린 시간 ${secs}초`, '');
+  L.push(`- 직업 × 봇마다 ${RUNS}판 (직업은 40대, 특성 없음), ${ROOMS}번 방까지 깨면 클리어. 걸린 시간 ${secs}초`, '');
   L.push('## 요약', '');
   L.push('| 직업 | 봇 | 평균 도달 방 | 최고 | 클리어 | 사망 | 막힘 | 명중률 | 기술 성공 | 막기 | 구르기 회피 | 끼임 |');
   L.push('|---|---|---|---|---|---|---|---|---|---|---|---|');

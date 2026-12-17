@@ -4,7 +4,7 @@ import { hud } from './hud';
 import { test } from './test';
 import './creator';
 
-// 1920x1080으로 그린다. 보이는 범위는 카메라 확대 배율로 정한다 (GameScene의 VIEWS)
+// 1920x1080으로 그린다. 보이는 범위는 카메라 확대 배율로 정한다 (GameScene의 ZOOM, 보이는 범위 1280x720)
 const game = new Phaser.Game({
   // 자동 테스트일 때는 화면을 그리지 않는다
   type: test.on ? Phaser.HEADLESS : Phaser.AUTO,
