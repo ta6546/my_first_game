@@ -138,7 +138,6 @@ export function makeArt(scene: Phaser.Scene) {
   // 권총 (오른쪽을 겨눈 모양), 총알, 총구 불꽃, 흙먼지
   pixel(scene, 'gun', ['gggggg.', 'gGGGGGg', '.gg....', '.gg....'], { g: '#26262e', G: '#5c5c6a' });
   pixel(scene, 'bullet', ['yyyy', 'yyyy'], { y: '#ffe680' });
-  pixel(scene, 'muzzle', ['..w..', '.wyw.', 'wyyyw', '.wyw.', '..w..'], { w: '#fff4c0', y: '#ffd040' });
   pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });
   // 근접 무기: 각목, 식칼 (오른쪽을 향한 모양)
   pixel(scene, 'bat', ['hhhwwwwwwww', 'hhhwwwwwwwW', '...WWWWWWW.'], { h: '#5a3a22', w: '#b08850', W: '#8a6a3a' });

@@ -525,8 +525,6 @@ export class GameScene extends Phaser.Scene {
     b.setData({ life: P.bulletLife, dmg, pierce, hit: [] as Enemy[] });
     this.physics.add.collider(b, this.walls, () => this.bulletEnd(b));
     this.bullets.push(b);
-    const m = this.add.image(tipX, tipY, 'muzzle').setDepth(6001).setScale(pierce ? 1.6 : 1);
-    this.tweens.add({ targets: m, alpha: 0, scale: pierce ? 2.5 : 1.6, duration: 70, onComplete: () => m.destroy() });
   }
 
   private updateBullets(dt: number) {
@@ -568,18 +566,12 @@ export class GameScene extends Phaser.Scene {
   private damageEnemy(e: Enemy, dmg: number, dir: V2, knock: number) {
     e.flashT = 0.1;
     if (e.k === KINDS.dummy) {
-      if (dmg > 0) this.floatText(e.s.x, e.s.y - 12, String(dmg));
       return;
     }
     e.hp -= dmg;
     e.knockT = 0.1;
     e.s.setVelocity(dir.x * knock, dir.y * knock);
     if (e.hp <= 0) this.killEnemy(e);
-  }
-
-  private floatText(x: number, y: number, text: string) {
-    const t = this.add.text(x, y, text, { fontFamily: 'monospace', fontSize: '8px', color: '#ffe680' }).setOrigin(0.5).setDepth(7000).setResolution(8);
-    this.tweens.add({ targets: t, y: y - 10, alpha: 0, duration: 500, onComplete: () => t.destroy() });
   }
 
   private killEnemy(e: Enemy) {
