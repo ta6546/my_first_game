@@ -47,6 +47,7 @@ export const FATIGUE = {
   drain: 0.5,
   restAfter: 1.2,
   fullRest: 3,
+  showAt: 10, // 이때부터 머리 위 막대가 흐리게 보인다 (쉬지 않고 치면 약 5초)
   start: 14,
   max: 24,
   maxPenalty: 0.5,

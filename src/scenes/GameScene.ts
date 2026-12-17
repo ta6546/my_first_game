@@ -251,16 +251,18 @@ export class GameScene extends Phaser.Scene {
     } else if (this.tiredShown && this.armLoad < FATIGUE.start) this.tiredShown = false;
   }
 
-  /** 머리 위 부담 막대: 부담이 있을 때만 보인다. 피로 구간에 들어가면 주황 → 빨강 */
+  /** 머리 위 부담 막대: 지치기 조금 전부터 흐리게 보이고, 지치면 진해진다 (주황 → 빨강) */
   private drawLoadBar() {
-    if (this.armLoad <= 0.05) return;
+    if (this.armLoad < FATIGUE.showAt) return;
     const w = 14, h = 2, x = Math.round(this.player.x - w / 2), y = Math.round(this.player.y - 15);
     const p = fatiguePenalty(this.armLoad) / FATIGUE.maxPenalty;
-    const col = p <= 0 ? 0xd8d4e8 : Phaser.Display.Color.GetColor(255, Math.round(170 - 110 * p), 64);
-    this.fx.fillStyle(0x000000, 0.55).fillRect(x - 1, y - 1, w + 2, h + 2);
-    this.fx.fillStyle(col, 1).fillRect(x, y, Math.max(1, Math.round((w * this.armLoad) / FATIGUE.max)), h);
+    const tired = this.armLoad >= FATIGUE.start;
+    const a = tired ? 1 : 0.45;
+    const col = tired ? Phaser.Display.Color.GetColor(255, Math.round(170 - 110 * p), 64) : 0xd8d4e8;
+    this.fx.fillStyle(0x000000, 0.55 * a).fillRect(x - 1, y - 1, w + 2, h + 2);
+    this.fx.fillStyle(col, a).fillRect(x, y, Math.max(1, Math.round((w * this.armLoad) / FATIGUE.max)), h);
     // 피로가 시작되는 지점 표시
-    this.fx.fillStyle(0xffffff, 0.8).fillRect(x + Math.round((w * FATIGUE.start) / FATIGUE.max), y - 1, 1, h + 2);
+    this.fx.fillStyle(0xffffff, 0.8 * a).fillRect(x + Math.round((w * FATIGUE.start) / FATIGUE.max), y - 1, 1, h + 2);
   }
 
   /** 지치기 시작하면 머리 위에 "지침!"이 잠깐 뜬다 */
