@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { makeArt } from '../art';
 import { calcStats, CHARACTER, drainLoad, FATIGUE, fatigueMods, fatiguePenalty, type Hand, HANDS, type Stats } from '../character';
+import { type AttackDef, type EnemyDef, type EnemyStats, ENEMIES, takenDamage } from '../enemy';
 import { hud } from '../hud';
 
-// 지금은 맨손 시험장: 거점 한 곳, 허수아비만 있다. 탑 입구는 막혀 있다.
+// 지금은 맨손 시험장: 거점 한 곳, 허수아비와 시험용 대검 괴물이 있다. 탑 입구는 막혀 있다.
 
 const T = 16; // 타일 크기 (월드 단위. 화면 도트로는 48px)
 const COLS = 40, ROWS = 22;
@@ -22,11 +23,30 @@ const V = (x = 0, y = 0) => new Phaser.Math.Vector2(x, y);
 // ───────────── 수치 (몸과 손의 능력치는 character.ts) ─────────────
 const P = {
   rollTime: 0.28, rollSpeed: 270,
+  deadTime: 1.5, // 쓰러져 있는 시간. 그 뒤 제자리 부활
 };
+const BRUTE_SCALE = 1 / 3;
 
-interface Dummy {
+/** 주먹에 맞는 것 (허수아비, 적) */
+interface Target {
   s: Phaser.Physics.Arcade.Sprite;
   flashT: number;
+  r: number; // 맞는 크기 (주먹 사거리에 더한다)
+  enemy?: Enemy;
+}
+
+interface Enemy {
+  def: EnemyDef;
+  st: EnemyStats;
+  hp: number;
+  s: Phaser.Physics.Arcade.Sprite;
+  sword: Phaser.GameObjects.Image;
+  face: number; // 1 오른쪽, -1 왼쪽
+  state: 'chase' | 'windup' | 'recover';
+  t: number; dur: number; restT: number;
+  next: AttackDef; atk: AttackDef;
+  ox: number; oy: number; dir: number; // 공격 범위의 중심과 방향 (예고 시작 때 고정)
+  impactT: number; // 터지는 순간 범위를 잠깐 밝게 보여 주는 시간
 }
 
 export class GameScene extends Phaser.Scene {
@@ -34,7 +54,10 @@ export class GameScene extends Phaser.Scene {
   private cs!: Stats;
   private hp = 6;
   private player!: Phaser.Physics.Arcade.Sprite;
-  private dummies: Dummy[] = [];
+  private targets: Target[] = [];
+  private enemies: Enemy[] = [];
+  private tele!: Phaser.GameObjects.Graphics; // 바닥의 공격 범위
+  private deadT = 0;
   private grid: number[][] = [];
   private walls!: Phaser.Physics.Arcade.StaticGroup;
   private fx!: Phaser.GameObjects.Graphics;
@@ -68,6 +91,7 @@ export class GameScene extends Phaser.Scene {
     this.hp = this.cs.maxHp;
     this.buildRoom();
     this.fx = this.add.graphics().setDepth(5500);
+    this.tele = this.add.graphics().setDepth(-500);
 
     this.player = this.physics.add.sprite(DOOR_X, OY + 10 * T, 'player');
     // 그림은 64px, 판정은 발밑 30x30 (그림 기준 픽셀). 월드에서는 1/3 크기
@@ -76,6 +100,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
     this.applyView();
     this.placeDummy(27 * T, OY + 7 * T);
+    this.placeEnemy(ENEMIES.greatsword, 14 * T, OY + 5 * T);
 
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,SPACE,T') as Record<string, Phaser.Input.Keyboard.Key>;
@@ -138,7 +163,22 @@ export class GameScene extends Phaser.Scene {
     s.body!.setSize(8, 4).setOffset(2, 12);
     s.setDepth(s.y);
     this.physics.add.collider(this.player, s);
-    this.dummies.push({ s, flashT: 0 });
+    this.targets.push({ s, flashT: 0, r: 4 });
+  }
+
+  private placeEnemy(def: EnemyDef, x: number, y: number) {
+    const s = this.physics.add.sprite(x, y, 'brute').setScale(BRUTE_SCALE);
+    s.body!.setSize(42, 18).setOffset(27, 76); // 발밑 판정 (그림 기준 픽셀)
+    this.physics.add.collider(s, this.walls);
+    for (const t of this.targets) this.physics.add.collider(s, t.s);
+    const sword = this.add.image(x, y, 'greatsword').setScale(BRUTE_SCALE).setOrigin(0.5, 0.9);
+    const e: Enemy = {
+      def, st: { ...def.stats }, hp: def.stats.maxHp, s, sword, face: 1,
+      state: 'chase', t: 0, dur: 0, restT: 1, next: Phaser.Utils.Array.GetRandom(def.attacks), atk: def.attacks[0],
+      ox: 0, oy: 0, dir: 0, impactT: 0,
+    };
+    this.enemies.push(e);
+    this.targets.push({ s, flashT: 0, r: 10, enemy: e });
   }
 
   // ───────────── 매 프레임 ─────────────
@@ -146,9 +186,12 @@ export class GameScene extends Phaser.Scene {
     if (!hud.started) return;
     const dt = Math.min(delta / 1000, 0.05);
     this.fx.clear();
+    this.tele.clear();
     this.updateFatigue(dt);
-    this.updatePlayer(dt, this.humanInput());
-    for (const d of this.dummies) {
+    if (this.deadT > 0) this.updateDead(dt);
+    else this.updatePlayer(dt, this.humanInput());
+    for (const e of this.enemies) this.updateEnemy(e, dt);
+    for (const d of this.targets) {
       d.flashT -= dt;
       d.s.setTintMode(d.flashT > 0 ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
       if (d.flashT > 0) d.s.setTint(0xffffff); else d.s.clearTint();
@@ -166,7 +209,7 @@ export class GameScene extends Phaser.Scene {
     ).normalize();
     // 조준: 자동 조준(가장 가까운 허수아비) > 마우스 > 이동 방향. 공격은 항상 직접.
     let aim: V2 | null = null;
-    const near = this.nearestDummy();
+    const near = this.nearestTarget();
     if (hud.auto && near) aim = V(near.s.x - this.player.x, near.s.y - this.player.y);
     else if (this.usingMouse) {
       const p = this.input.activePointer;
@@ -214,9 +257,9 @@ export class GameScene extends Phaser.Scene {
     this.fx.fillRect(Math.round(this.player.x + this.aim.x * 18) - 1, Math.round(this.player.y + this.aim.y * 18) - 1, 2, 2);
   }
 
-  private nearestDummy() {
-    let best: Dummy | null = null, bd = Infinity;
-    for (const d of this.dummies) {
+  private nearestTarget() {
+    let best: Target | null = null, bd = Infinity;
+    for (const d of this.targets) {
       const dist = Phaser.Math.Distance.Between(d.s.x, d.s.y, this.player.x, this.player.y);
       if (dist < bd) { bd = dist; best = d; }
     }
@@ -233,11 +276,120 @@ export class GameScene extends Phaser.Scene {
       .setScale(this.cs.range / 28).setDepth(this.player.y + 20);
     this.tweens.add({ targets: slash, alpha: 0, duration: 130, onComplete: () => slash.destroy() });
     const ang = this.aim.angle();
-    for (const d of this.dummies) {
+    for (const d of this.targets) {
       const v = V(d.s.x - this.player.x, d.s.y - this.player.y);
-      if (v.length() <= this.cs.range + 4 && Math.abs(Phaser.Math.Angle.Wrap(v.angle() - ang)) <= this.cs.arc) {
-        d.flashT = 0.1; // 피해(this.cs.dmg)는 안에서만 계산한다. 허수아비는 쓰러지지 않는다
+      if (v.length() <= this.cs.range + d.r && Math.abs(Phaser.Math.Angle.Wrap(v.angle() - ang)) <= this.cs.arc) {
+        d.flashT = 0.1;
+        // 피해는 안에서만 계산한다 (숫자는 띄우지 않음). 허수아비와 시험용 적은 쓰러지지 않는다
+        if (d.enemy) d.enemy.hp -= takenDamage(this.cs.dmg, d.enemy.st.def);
       }
+    }
+  }
+
+  // ───────────── 적: 쫓아오다 예고 → 범위 공격 → 잠깐 멈춤 ─────────────
+  private updateEnemy(e: Enemy, dt: number) {
+    const body = e.s.body as Phaser.Physics.Arcade.Body;
+    const pb = this.player.body as Phaser.Physics.Arcade.Body;
+    const dx = pb.center.x - body.center.x, dy = pb.center.y - body.center.y;
+    const dist = Math.hypot(dx, dy);
+    e.impactT -= dt;
+
+    if (e.state === 'chase') {
+      e.restT -= dt;
+      const go = this.deadT <= 0 && dist > 14;
+      body.setVelocity(go ? (dx / dist) * e.st.speed : 0, go ? (dy / dist) * e.st.speed : 0);
+      if (Math.abs(dx) > 2) e.face = dx > 0 ? 1 : -1;
+      if (this.deadT <= 0 && e.restT <= 0 && dist <= e.next.trigger) {
+        // 예고 시작: 범위의 자리와 방향을 지금 정한다
+        e.state = 'windup'; e.t = 0;
+        e.atk = e.next;
+        e.dur = Phaser.Math.FloatBetween(e.atk.windup[0], e.atk.windup[1]);
+        e.ox = body.center.x; e.oy = body.center.y; e.dir = Math.atan2(dy, dx);
+        body.setVelocity(0, 0);
+      }
+    } else if (e.state === 'windup') {
+      e.t += dt;
+      body.setVelocity(0, 0);
+      this.drawArea(e.atk, e.ox, e.oy, e.dir, 1, 0xff3a3a, 0.16, 0.85);
+      this.drawArea(e.atk, e.ox, e.oy, e.dir, e.t / e.dur, 0xff3a3a, 0.32, 0.5);
+      if (e.t >= e.dur) {
+        e.state = 'recover'; e.t = 0; e.impactT = 0.12;
+        if (this.deadT <= 0 && this.rollT <= 0 && this.inArea(e.atk, e.ox, e.oy, e.dir, pb.center.x, pb.center.y)) this.hurt(e.st.dmg);
+      }
+    } else {
+      e.t += dt;
+      body.setVelocity(0, 0);
+      if (e.t >= e.def.recover) {
+        e.state = 'chase'; e.restT = e.def.rest;
+        e.next = Phaser.Utils.Array.GetRandom(e.def.attacks);
+      }
+    }
+    if (e.impactT > 0) this.drawArea(e.atk, e.ox, e.oy, e.dir, 1, 0xffe0d0, 0.55, 0);
+
+    // 모습: 예고 동안 대검을 머리 뒤로 들어 올렸다가, 터질 때 앞으로 내려친다
+    const REST = 2.0, UP = -0.7, DOWN = 2.5;
+    let rot = REST, lean = 0;
+    if (e.state === 'windup') {
+      const k = Phaser.Math.Easing.Cubic.Out(Math.min(1, e.t / (e.dur * 0.5)));
+      rot = Phaser.Math.Linear(REST, UP, k); lean = -8 * k;
+    } else if (e.state === 'recover') {
+      const r = e.def.recover;
+      rot = e.t < 0.07 ? Phaser.Math.Linear(UP, DOWN, e.t / 0.07) : e.t > r - 0.25 ? Phaser.Math.Linear(DOWN, REST, (e.t - (r - 0.25)) / 0.25) : DOWN;
+      lean = e.t < 0.07 ? 6 : 6 * Math.max(0, 1 - (e.t - 0.07) / (r - 0.07));
+    }
+    e.s.setFlipX(e.face < 0).setAngle(lean * e.face).setDepth(body.bottom);
+    e.sword.setPosition(e.s.x + 7 * e.face, e.s.y + 4).setRotation(rot * e.face).setFlipX(e.face < 0).setDepth(body.bottom + 0.5);
+  }
+
+  /** 공격 범위 그리기. k는 범위를 얼마나 채웠는지 (0~1): 원·부채꼴은 반지름, 직선은 길이가 자란다 */
+  private drawArea(a: AttackDef, x: number, y: number, dir: number, k: number, col: number, fillA: number, lineA: number) {
+    const g = this.tele, len = a.reach * Math.min(1, Math.max(0, k));
+    if (len <= 0) return;
+    g.fillStyle(col, fillA).lineStyle(1, col, lineA);
+    if (a.shape === 'circle') {
+      g.fillCircle(x, y, len);
+      if (lineA) g.strokeCircle(x, y, len);
+    } else if (a.shape === 'fan') {
+      g.beginPath(); g.moveTo(x, y); g.arc(x, y, len, dir - a.arc!, dir + a.arc!, false); g.closePath();
+      g.fillPath();
+      if (lineA) g.strokePath();
+    } else {
+      const c = Math.cos(dir), s = Math.sin(dir), w = a.width! / 2;
+      const pts = [V(-w * -s, -w * c), V(w * -s, w * c), V(len * c + w * -s, len * s + w * c), V(len * c - w * -s, len * s - w * c)]
+        .map((p) => V(x + p.x, y + p.y));
+      g.fillPoints(pts, true);
+      if (lineA) g.strokePoints(pts, true);
+    }
+  }
+
+  /** 플레이어(발밑 가운데)가 범위 안에 있나. 발 크기만큼 조금 넉넉하게 본다 */
+  private inArea(a: AttackDef, x: number, y: number, dir: number, px: number, py: number, pad = 4) {
+    const dx = px - x, dy = py - y, d = Math.hypot(dx, dy);
+    if (a.shape === 'circle') return d <= a.reach + pad;
+    if (a.shape === 'fan') return d <= a.reach + pad && (d < pad || Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - dir)) <= a.arc!);
+    const u = dx * Math.cos(dir) + dy * Math.sin(dir), v = -dx * Math.sin(dir) + dy * Math.cos(dir);
+    return u >= -pad && u <= a.reach + pad && Math.abs(v) <= a.width! / 2 + pad;
+  }
+
+  // ───────────── 맞기, 쓰러짐, 제자리 부활 ─────────────
+  private hurt(dmg: number) {
+    this.hp = Math.max(0, this.hp - dmg);
+    hud.setHp(this.hp, this.cs.maxHp);
+    if (this.hp <= 0) {
+      this.deadT = P.deadTime;
+      this.rollT = 0;
+      (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+      this.player.setAngle(this.player.flipX ? -90 : 90);
+    }
+  }
+
+  private updateDead(dt: number) {
+    this.deadT -= dt;
+    (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+    if (this.deadT <= 0) {
+      this.hp = this.cs.maxHp;
+      hud.setHp(this.hp, this.cs.maxHp);
+      this.player.setAngle(0);
     }
   }
 

@@ -33,37 +33,33 @@ const HERO_PAL: Record<string, string> = {
   hood: '#3f8f8a', hoodD: '#2f6d69', pants: '#38405a', pantsD: '#2a3046', shoe: '#1c1c24', out: '#100c18',
 };
 
+type Draw = {
+  R: (col: string, x: number, y: number, w: number, h: number, r?: number) => void;
+  O: (col: string, x: number, y: number, rx: number, ry?: number) => void;
+  c: CanvasRenderingContext2D;
+};
+
 /**
- * 플레이어: 64px 도트 (임시). 게임 안에서는 1/3로 줄여 그린다 (64px = 타일 1.33칸).
- * 모양으로 그린 뒤 투명/불투명을 자르고, 색을 팔레트에 맞추고, 테두리를 두른다.
+ * 모양으로 그린 뒤 도트로 바꾼다: 100 단위 좌표에 그리고, 투명/불투명을 자르고,
+ * 색을 팔레트에 맞추고, 1px 테두리(팔레트 마지막 색)를 두른다.
  */
-function hero(scene: Phaser.Scene) {
-  const N = 64;
-  const { tex, ctx: c } = canvas(scene, 'player', N, N);
+function shaped(scene: Phaser.Scene, key: string, W: number, H: number, palObj: Record<string, string>, draw: (d: Draw) => void) {
+  const { tex, ctx: c } = canvas(scene, key, W, H);
   c.save();
-  c.scale(N / 100, N / 100);
-  const R = (col: string, x: number, y: number, w: number, h: number, r = 0) => {
-    c.fillStyle = HERO_PAL[col]; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
+  c.scale(W / 100, H / 100);
+  const R: Draw['R'] = (col, x, y, w, h, r = 0) => {
+    c.fillStyle = palObj[col]; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
   };
-  const O = (col: string, x: number, y: number, rx: number, ry = rx) => {
-    c.fillStyle = HERO_PAL[col]; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+  const O: Draw['O'] = (col, x, y, rx, ry = rx) => {
+    c.fillStyle = palObj[col]; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
   };
-  R('pants', 37, 62, 12, 30, 2); R('pants', 51, 62, 12, 30, 2); R('pantsD', 57, 62, 6, 30, 2);
-  R('shoe', 34, 89, 16, 8, 3); R('shoe', 50, 89, 16, 8, 3);
-  R('hood', 22, 38, 11, 28, 5); R('hoodD', 67, 38, 11, 28, 5);
-  O('skin', 27.5, 68, 5); O('skinD', 72.5, 68, 5);
-  R('hood', 31, 35, 38, 32, 6); R('hoodD', 54, 35, 15, 32, 6);
-  R('skinD', 45, 30, 10, 7);
-  O('skin', 50, 20, 13, 14);
-  R('hair', 37, 6, 26, 9, 6); R('hair', 37, 9, 5, 11, 2); R('hair', 58, 9, 5, 9, 2);
-  R('eye', 43, 20, 3.4, 4, 1); R('eye', 54, 20, 3.4, 4, 1);
-  c.strokeStyle = HERO_PAL.mouth; c.lineWidth = 1.4; c.beginPath(); c.moveTo(46, 28); c.lineTo(54, 28); c.stroke();
+  draw({ R, O, c });
   c.restore();
 
-  const pal = Object.values(HERO_PAL).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-  const img = c.getImageData(0, 0, N, N), d = img.data;
-  const solid = new Uint8Array(N * N);
-  for (let i = 0; i < N * N; i++) {
+  const pal = Object.values(palObj).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const img = c.getImageData(0, 0, W, H), d = img.data;
+  const solid = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
     if (d[i * 4 + 3] < 110) { d[i * 4 + 3] = 0; continue; }
     solid[i] = 1;
     let best = pal[0], bd = Infinity;
@@ -74,17 +70,75 @@ function hero(scene: Phaser.Scene) {
     d.set([...best, 255], i * 4);
   }
   const out = pal[pal.length - 1];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const i = y * N + x;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
     if (solid[i]) continue;
-    if ((x > 0 && solid[i - 1]) || (x < N - 1 && solid[i + 1]) || (y > 0 && solid[i - N]) || (y < N - 1 && solid[i + N])) d.set([...out, 255], i * 4);
+    if ((x > 0 && solid[i - 1]) || (x < W - 1 && solid[i + 1]) || (y > 0 && solid[i - W]) || (y < H - 1 && solid[i + W])) d.set([...out, 255], i * 4);
   }
   c.putImageData(img, 0, 0);
   tex.refresh();
 }
 
+/** 플레이어: 64px 도트 (임시). 게임 안에서는 1/3로 줄여 그린다 (64px = 타일 1.33칸) */
+function hero(scene: Phaser.Scene) {
+  shaped(scene, 'player', 64, 64, HERO_PAL, ({ R, O, c }) => {
+    R('pants', 37, 62, 12, 30, 2); R('pants', 51, 62, 12, 30, 2); R('pantsD', 57, 62, 6, 30, 2);
+    R('shoe', 34, 89, 16, 8, 3); R('shoe', 50, 89, 16, 8, 3);
+    R('hood', 22, 38, 11, 28, 5); R('hoodD', 67, 38, 11, 28, 5);
+    O('skin', 27.5, 68, 5); O('skinD', 72.5, 68, 5);
+    R('hood', 31, 35, 38, 32, 6); R('hoodD', 54, 35, 15, 32, 6);
+    R('skinD', 45, 30, 10, 7);
+    O('skin', 50, 20, 13, 14);
+    R('hair', 37, 6, 26, 9, 6); R('hair', 37, 9, 5, 11, 2); R('hair', 58, 9, 5, 9, 2);
+    R('eye', 43, 20, 3.4, 4, 1); R('eye', 54, 20, 3.4, 4, 1);
+    c.strokeStyle = HERO_PAL.mouth; c.lineWidth = 1.4; c.beginPath(); c.moveTo(46, 28); c.lineTo(54, 28); c.stroke();
+  });
+}
+
+const BRUTE_PAL: Record<string, string> = {
+  skin: '#6a5878', skinD: '#4a3c58', horn: '#d8ccb0', eye: '#ff4848', cloth: '#4a3426', clothD: '#33241a', out: '#100c18',
+};
+
+/** 대검 괴물: 96px 도트 (임시). 1/3로 줄이면 타일 2칸. 오른쪽을 본다 */
+function brute(scene: Phaser.Scene) {
+  shaped(scene, 'brute', 96, 96, BRUTE_PAL, ({ R, O, c }) => {
+    // 다리
+    R('skinD', 32, 70, 14, 24, 4); R('skin', 54, 70, 14, 24, 4);
+    // 허리천
+    R('cloth', 28, 62, 44, 14, 3); R('clothD', 50, 62, 22, 14, 3);
+    // 뒤쪽 팔
+    R('skinD', 18, 34, 13, 30, 6);
+    // 몸통 (구부정하게 큰 덩치)
+    O('skin', 50, 46, 26, 22); O('skinD', 60, 50, 14, 16);
+    // 머리 (몸통 앞쪽, 낮게)
+    O('skin', 62, 26, 13, 12);
+    // 뿔
+    c.fillStyle = BRUTE_PAL.horn;
+    c.beginPath(); c.moveTo(52, 20); c.lineTo(42, 6); c.lineTo(56, 16); c.fill();
+    c.beginPath(); c.moveTo(68, 18); c.lineTo(76, 4); c.lineTo(73, 20); c.fill();
+    // 눈
+    R('eye', 63, 24, 4, 3, 1); R('eye', 70, 24, 4, 3, 1);
+    // 앞쪽 팔 (대검을 쥐는 손)
+    R('skin', 66, 38, 13, 26, 6); O('skinD', 73, 64, 7);
+  });
+}
+
+/** 대검: 손잡이가 아래, 날 끝이 위. 1/3로 줄이면 약 1.3칸 */
+function greatsword(scene: Phaser.Scene) {
+  const pal = { blade: '#b8bcc8', edge: '#eef0f6', guard: '#7a5a2a', grip: '#3a2a1a', out: '#100c18' };
+  shaped(scene, 'greatsword', 16, 64, pal, ({ R, c }) => {
+    R('grip', 40, 82, 20, 16, 4);
+    R('guard', 5, 74, 90, 9, 3);
+    R('blade', 22, 10, 56, 66);
+    R('edge', 50, 10, 22, 66);
+    c.fillStyle = pal.edge; c.beginPath(); c.moveTo(22, 11); c.lineTo(50, 0); c.lineTo(78, 11); c.fill();
+  });
+}
+
 export function makeArt(scene: Phaser.Scene) {
   hero(scene);
+  brute(scene);
+  greatsword(scene);
 
   // 흙먼지 (구르기)
   pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });
