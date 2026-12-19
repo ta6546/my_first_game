@@ -22,7 +22,7 @@ const V = (x = 0, y = 0) => new Phaser.Math.Vector2(x, y);
 
 // ───────────── 수치 (몸과 손의 능력치는 character.ts) ─────────────
 const P = {
-  rollTime: 0.28, rollSpeed: 270,
+  rollTime: 0.28, rollSpeed: 200, // 구르기: 무적 없음. 순간적으로 약 3.5칸
   deadTime: 1.5, // 쓰러져 있는 시간. 그 뒤 제자리 부활
 };
 const BRUTE_SCALE = 1 / 3;
@@ -314,7 +314,7 @@ export class GameScene extends Phaser.Scene {
       this.drawArea(e.atk, e.ox, e.oy, e.dir, e.t / e.dur, 0xff3a3a, 0.32, 0.5);
       if (e.t >= e.dur) {
         e.state = 'recover'; e.t = 0; e.impactT = 0.12;
-        if (this.deadT <= 0 && this.rollT <= 0 && this.inArea(e.atk, e.ox, e.oy, e.dir, pb.center.x, pb.center.y)) this.hurt(e.st.dmg);
+        if (this.deadT <= 0 && this.inArea(e.atk, e.ox, e.oy, e.dir, pb.center.x, pb.center.y)) this.hurt(e.st.dmg);
       }
     } else {
       e.t += dt;
