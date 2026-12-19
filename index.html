@@ -10,9 +10,12 @@
       #game { position: fixed; inset: 0; }
       #hud { position: fixed; inset: 0; pointer-events: none; }
       #top { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; }
-      #hp { display: flex; gap: 4px; }
-      #hp i { width: 14px; height: 14px; background: #3a2030; clip-path: polygon(50% 100%, 0 40%, 15% 8%, 50% 25%, 85% 8%, 100% 40%); }
-      #hp i.on { background: #e8455a; }
+      #hp { display: flex; align-items: center; gap: 8px; background: #0c0b12b0; padding: 4px 8px; border-radius: 6px; }
+      #hpBar { position: relative; width: 180px; height: 12px; background: #2a1820; border-radius: 3px; overflow: hidden; }
+      #hpBar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #e8455a; }
+      #hpBar .lost { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #120c14 0 3px, #2c2030 3px 6px); }
+      #top #hpText { background: none; padding: 0; }
+      #hpText { font-size: 13px; color: #e8e6f0; font-variant-numeric: tabular-nums; white-space: nowrap; }
       #top span { background: #0c0b12b0; padding: 3px 8px; border-radius: 6px; }
       #auto { color: #7d7a8c; }
       #auto.on { color: #1a1408; background: #e8c45a; }
@@ -37,7 +40,7 @@
     <div id="game"></div>
     <div id="hud">
       <div id="top">
-        <div id="hp"></div>
+        <div id="hp" role="img" aria-label="체력"><div id="hpBar"><div class="fill"></div><div class="lost"></div></div><span id="hpText"></span></div>
         <span id="room"></span>
         <span id="char"></span>
         <span id="auto">T 자동 조준</span>

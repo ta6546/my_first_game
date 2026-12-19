@@ -5,8 +5,14 @@ export const hud = {
   auto: false,
   started: false,
 
-  setHp(hp: number, max: number) {
-    $('hp').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < hp ? 'on' : ''}"></i>`).join('');
+  /** 체력 막대: 지금 체력 / 최대 체력 (%). base는 부상 전 최대 체력이고, 부상으로 막힌 부분은 막대 오른쪽에 어둡게 */
+  setHp(hp: number, max: number, base = max) {
+    const cur = Math.max(0, Math.round(hp)), m = Math.round(max);
+    const bar = $('hpBar');
+    (bar.querySelector('.fill') as HTMLElement).style.width = `${(cur / base) * 100}%`;
+    (bar.querySelector('.lost') as HTMLElement).style.width = `${((base - m) / base) * 100}%`;
+    $('hpText').textContent = `${cur} / ${m} (${Math.round((cur / m) * 100)}%)`;
+    $('hp').setAttribute('aria-label', `체력 ${cur} / ${m}`);
   },
   setChar(text: string) {
     $('char').textContent = text;

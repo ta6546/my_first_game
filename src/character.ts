@@ -29,7 +29,7 @@ export const HANDS: Record<string, Hand> = {
 
 /** 지금 캐릭터: 20대, 특성 없음 (캐릭터 만들기는 나중에) */
 export const CHARACTER = { label: '20대' };
-const BODY = { maxHp: 6, speed: 110, rollCd: 0.51 };
+const BODY = { maxHp: 100, speed: 110, rollCd: 0.51 }; // 체력은 100 기준
 
 export function calcStats(hand: Hand, mods: Mod[] = []): Stats {
   const s: Stats = { ...BODY, atkCd: hand.atkCd, dmg: hand.dmg, range: hand.range, arc: hand.arc };
