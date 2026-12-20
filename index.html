@@ -39,7 +39,7 @@
       #inv h1 { text-align: center; }
       #invList { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
       .invRow { display: flex; gap: 12px; align-items: center; font: inherit; font-size: 15px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 2px solid #2e2940; background: #1f1c2a; color: #e8e6f0; cursor: pointer; }
-      .invRow .h { color: #8a8698; font-size: 13px; width: 32px; }
+      .invRow .h { color: #8a8698; font-size: 13px; width: 44px; white-space: nowrap; }
       .invRow.sel { border-color: #e8c45a; }
       .invRow.empty { color: #6f6a82; cursor: default; }
       .invRow.gap { margin-top: 8px; }
@@ -57,7 +57,7 @@
       </div>
       <div id="toasts"></div>
       <div id="prompt"></div>
-      <div id="help"><span>WASD 이동 · 좌클릭/J 공격 · E 기술 · Space 구르기 · F 줍기 · Tab 인벤토리 · T 자동 조준</span></div>
+      <div id="help"><span>WASD 이동 · 좌클릭/J 공격 · 우클릭/K 막기 · Q 기술 · Space 구르기 · F 줍기 · Tab 인벤토리 · T 자동 조준</span></div>
       <div id="inv" class="modal">
         <div class="card">
           <h1>인벤토리</h1>
@@ -68,11 +68,12 @@
       <div id="overlay" class="modal">
         <div class="card">
           <h1 id="ovTitle">균열 앞 거점</h1>
-          <p id="ovText">어느 날 세계 곳곳에 균열이 생기고 사람들이 사라지기 시작했다. 탑 입구는 아직 막혀 있다. 거점의 <b>허수아비</b>로 맨손 싸움을, <b>대검 괴물</b>로 피하기를 시험해 보자. 바닥의 <b>검</b>을 주워 장착할 수도 있다. 바닥에 붉은 범위가 차오르다 꽉 차면 맞는다.</p>
+          <p id="ovText">어느 날 세계 곳곳에 균열이 생기고 사람들이 사라지기 시작했다. 탑 입구는 아직 막혀 있다. 거점의 <b>허수아비</b>로 맨손 싸움을, <b>대검 괴물</b>로 피하기를 시험해 보자. 바닥의 <b>검</b>과 <b>나무 방패</b>를 주워 장착할 수도 있다. 바닥에 붉은 범위가 차오르다 꽉 차면 맞는다.</p>
           <table id="ovHelp">
             <tr><td>WASD</td><td>이동</td></tr>
             <tr><td>좌클릭 / J</td><td>공격: 주먹, 검은 3번 이어 베기 (오래 쉬지 않고 치면 팔이 지친다)</td></tr>
-            <tr><td>E</td><td>기술: 검을 들면 검기 (임시)</td></tr>
+            <tr><td>우클릭 / K</td><td>막기: 왼손에 방패를 들면 누르고 있는 동안 앞쪽을 막는다</td></tr>
+            <tr><td>Q</td><td>기술: 검을 들면 검기 (임시)</td></tr>
             <tr><td>F</td><td>줍기</td></tr>
             <tr><td>Tab</td><td>인벤토리: 장착하기, 벗기</td></tr>
             <tr><td>Space</td><td>구르기 (빠르게 몇 칸 이동, 무적 없음)</td></tr>

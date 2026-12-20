@@ -147,11 +147,23 @@ function sword(scene: Phaser.Scene) {
   });
 }
 
+/** 나무 방패 (임시): 둥근 나무판 + 쇠테 + 가운데 쇠붙이. 1/3로 줄이면 반 칸 */
+function shield(scene: Phaser.Scene) {
+  const pal = { wood: '#9a6a3a', woodD: '#7a5028', rim: '#8a8a96', boss: '#c4c4cc', out: '#100c18' };
+  shaped(scene, 'shield', 24, 24, pal, ({ O, R }) => {
+    O('rim', 50, 50, 48);
+    O('wood', 50, 50, 40);
+    R('woodD', 36, 12, 8, 76); R('woodD', 58, 12, 8, 76);
+    O('boss', 50, 50, 12);
+  });
+}
+
 export function makeArt(scene: Phaser.Scene) {
   hero(scene);
   brute(scene);
   greatsword(scene);
   sword(scene);
+  shield(scene);
 
   // 흙먼지 (구르기)
   pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });

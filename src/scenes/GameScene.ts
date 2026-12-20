@@ -3,9 +3,9 @@ import { makeArt } from '../art';
 import { calcStats, CHARACTER, drainLoad, FATIGUE, fatigueMods, fatiguePenalty, type Hand, HANDS, type SkillSlot, SKILLS, type Stats, type Swing } from '../character';
 import { type AttackDef, type EnemyDef, type EnemyStats, ENEMIES, takenDamage } from '../enemy';
 import { hud, type InvRow } from '../hud';
-import { ITEMS, SLOT_NAMES } from '../items';
+import { type EquipSlot, type Guard, ITEMS, SLOT_NAMES } from '../items';
 
-// 지금은 시험장: 거점 한 곳, 허수아비와 시험용 대검 괴물, 바닥의 검. 탑 입구는 막혀 있다.
+// 지금은 시험장: 거점 한 곳, 허수아비와 시험용 대검 괴물, 바닥의 검과 나무 방패. 탑 입구는 막혀 있다.
 
 const T = 16; // 타일 크기 (월드 단위. 화면 도트로는 48px)
 const COLS = 40, ROWS = 22;
@@ -78,9 +78,12 @@ export class GameScene extends Phaser.Scene {
   private enemies: Enemy[] = [];
   private tele!: Phaser.GameObjects.Graphics; // 바닥의 공격 범위
   private deadT = 0;
-  // 인벤토리: 가방(주운 것)과 장비창(지금은 무기 칸 하나)
+  // 인벤토리: 가방(주운 것)과 장비창(오른손, 왼손)
   private bag: string[] = [];
-  private equip: { weapon: string | null } = { weapon: null };
+  private equip: Record<EquipSlot, string | null> = { right: null, left: null };
+  private guard: Guard | null = null; // 왼손 방패의 막기 성능
+  private blocking = false;
+  private heldShield!: Phaser.GameObjects.Image;
   private invSel = 0;
   private ground: Ground[] = [];
   private heldSword!: Phaser.GameObjects.Image;
@@ -135,13 +138,15 @@ export class GameScene extends Phaser.Scene {
     this.placeDummy(27 * T, OY + 7 * T);
     this.placeEnemy(ENEMIES.greatsword, 14 * T, OY + 5 * T);
     this.placeItem('sword', 23 * T, OY + 10 * T);
+    this.placeItem('woodShield', 25 * T, OY + 11 * T);
     this.heldSword = this.add.image(0, 0, 'sword').setScale(HERO_SCALE).setOrigin(0.5, 0.88).setVisible(false);
+    this.heldShield = this.add.image(0, 0, 'shield').setScale(HERO_SCALE).setVisible(false);
 
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,SPACE,T') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,SPACE,T') as Record<string, Phaser.Input.Keyboard.Key>;
     kb.on('keydown-J', () => (this.wantAttack = true));
     kb.on('keydown-SPACE', () => (this.wantRoll = true));
-    kb.on('keydown-E', () => (this.wantSkill = 'e'));
+    kb.on('keydown-Q', () => (this.wantSkill = 'q'));
     // 인벤토리: Tab으로 열고 닫는다. 열려 있으면 W/S로 고르고 F/Enter로 장착·벗기
     kb.addCapture('TAB');
     kb.on('keydown-TAB', () => this.toggleInv());
@@ -237,6 +242,7 @@ export class GameScene extends Phaser.Scene {
     this.updateWaves(dt);
     this.updateGround();
     this.drawHeldSword(dt);
+    this.drawHeldShield();
     for (const e of this.enemies) this.updateEnemy(e, dt);
     for (const d of this.targets) {
       d.flashT -= dt;
@@ -263,7 +269,7 @@ export class GameScene extends Phaser.Scene {
       const p = this.input.activePointer;
       const d = V(p.worldX - this.player.x, p.worldY - this.player.y);
       if (d.lengthSq() > 4) aim = d; // 커서가 몸에 너무 가까우면 조준이 떨리지 않게 무시
-    } else if (mv.lengthSq() > 0) aim = mv.clone();
+    } else if (mv.lengthSq() > 0 && !this.blocking) aim = mv.clone(); // 키보드로 막는 중에는 방향을 고정 (뒷걸음질해도 방패가 앞을 본다)
     return { mv, aim, attack: this.wantAttack, roll: this.wantRoll, skill: this.wantSkill, interact: this.wantInteract };
   }
 
@@ -278,8 +284,10 @@ export class GameScene extends Phaser.Scene {
       this.rollDir.copy(mv.lengthSq() > 0 ? mv : this.aim).normalize();
       this.puff(this.player.x, this.player.y + 6);
     }
-    if (inp.attack && this.attackCd <= 0 && this.rollT <= 0) this.attack();
-    if (inp.skill && this.rollT <= 0) this.useSkill(inp.skill);
+    // 막기: 왼손에 방패가 있으면 우클릭/K를 누르고 있는 동안. 막는 중에는 공격과 기술을 못 쓴다
+    this.blocking = !!this.guard && this.rollT <= 0 && (this.keys.K.isDown || (this.usingMouse && this.input.activePointer.rightButtonDown()));
+    if (!this.blocking && inp.attack && this.attackCd <= 0 && this.rollT <= 0) this.attack();
+    if (!this.blocking && inp.skill && this.rollT <= 0) this.useSkill(inp.skill);
     if (inp.interact) this.pickUp();
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
@@ -297,7 +305,8 @@ export class GameScene extends Phaser.Scene {
       const t = 1 - this.rollT / P.rollTime;
       this.player.setFlipX(this.rollDir.x < 0).setAngle(t * 360 * (this.rollDir.x < 0 ? -1 : 1));
     } else {
-      body.setVelocity(mv.x * this.cs.speed, mv.y * this.cs.speed);
+      const sp = this.cs.speed * (this.blocking ? this.guard!.slow : 1);
+      body.setVelocity(mv.x * sp, mv.y * sp);
       this.player.setFlipX(this.aim.x < 0).setAngle(0);
     }
 
@@ -377,7 +386,21 @@ export class GameScene extends Phaser.Scene {
       .setDepth(this.player.depth + (Math.sin(ang) < -0.3 ? -0.5 : 0.5));
   }
 
-  // ───────────── 기술 (지금은 검의 E: 검기, 임시) ─────────────
+  /** 왼손 방패: 평소엔 몸 옆, 막는 동안은 조준 방향 앞으로 든다 */
+  private drawHeldShield() {
+    const on = !!this.equip.left && this.rollT <= 0 && this.deadT <= 0;
+    this.heldShield.setVisible(on);
+    if (!on) return;
+    const f = this.player.flipX ? -1 : 1;
+    if (this.blocking) {
+      this.heldShield.setPosition(this.player.x + this.aim.x * 6, this.player.y + 2 + this.aim.y * 5)
+        .setDepth(this.player.depth + (this.aim.y < -0.3 ? -0.5 : 0.6));
+    } else {
+      this.heldShield.setPosition(this.player.x - 4.5 * f, this.player.y + 3).setDepth(this.player.depth - 0.5);
+    }
+  }
+
+  // ───────────── 기술 (지금은 검의 Q: 검기, 임시) ─────────────
   private useSkill(slot: SkillSlot) {
     const id = this.hand.skills[slot];
     if (!id || (this.skillCd[id] ?? 0) > 0) return;
@@ -440,9 +463,10 @@ export class GameScene extends Phaser.Scene {
     hud.toast(`${name}${hasBatchim(name) ? '을' : '를'} 주웠다 · Tab 인벤토리`);
   }
 
+  private static SLOTS: EquipSlot[] = ['right', 'left'];
+
   private invRows(): InvRow[] {
-    const w = this.equip.weapon;
-    const rows: InvRow[] = [{ head: SLOT_NAMES.weapon, name: w ? ITEMS[w].name : '맨손' }];
+    const rows: InvRow[] = GameScene.SLOTS.map((k) => ({ head: SLOT_NAMES[k], name: this.equip[k] ? ITEMS[this.equip[k]!].name : '비어 있음' }));
     if (this.bag.length) for (const id of this.bag) rows.push({ head: '가방', name: ITEMS[id].name });
     else rows.push({ head: '가방', name: '비어 있음', empty: true });
     return rows;
@@ -467,33 +491,37 @@ export class GameScene extends Phaser.Scene {
   }
 
   private invMove(d: number) {
-    const n = this.bag.length ? 1 + this.bag.length : 1;
+    const n = GameScene.SLOTS.length + this.bag.length;
     this.invSel = (this.invSel + d + n) % n;
     this.renderInv();
   }
 
   /** 고른 줄을 쓴다: 장비 칸이면 벗어서 가방에, 가방 아이템이면 장착 (원래 든 것은 가방으로) */
   private invUse() {
-    if (this.invSel === 0) {
-      if (this.equip.weapon) { this.bag.push(this.equip.weapon); this.equip.weapon = null; }
+    const ns = GameScene.SLOTS.length;
+    if (this.invSel < ns) {
+      const k = GameScene.SLOTS[this.invSel];
+      if (this.equip[k]) { this.bag.push(this.equip[k]!); this.equip[k] = null; }
     } else {
-      const id = this.bag[this.invSel - 1];
+      const id = this.bag[this.invSel - ns];
       if (!id) return;
-      this.bag.splice(this.invSel - 1, 1);
-      if (this.equip.weapon) this.bag.push(this.equip.weapon);
-      this.equip.weapon = id;
-      this.invSel = 0;
+      const k = ITEMS[id].slot;
+      this.bag.splice(this.invSel - ns, 1);
+      if (this.equip[k]) this.bag.push(this.equip[k]!);
+      this.equip[k] = id;
+      this.invSel = GameScene.SLOTS.indexOf(k);
     }
     this.onEquipChange();
     this.renderInv();
   }
 
   private onEquipChange() {
-    const w = this.equip.weapon;
-    this.hand = w ? ITEMS[w].hand : HANDS.fist;
+    const r = this.equip.right, l = this.equip.left;
+    this.hand = (r && ITEMS[r].hand) || HANDS.fist;
+    this.guard = (l && ITEMS[l].guard) || null;
     this.cs = calcStats(this.hand, fatigueMods(this.armLoad));
     this.comboStep = 0; this.swing = null;
-    hud.setChar(`${CHARACTER.label} · ${this.hand.name}`);
+    hud.setChar(`${CHARACTER.label} · ${this.hand.name}${l ? ` + ${ITEMS[l].name}` : ''}`);
   }
 
   // ───────────── 적: 쫓아오다 예고 → 범위 공격 → 잠깐 멈춤 ─────────────
@@ -524,7 +552,7 @@ export class GameScene extends Phaser.Scene {
       this.drawArea(e.atk, e.ox, e.oy, e.dir, e.t / e.dur, 0xff3a3a, 0.32, 0.5);
       if (e.t >= e.dur) {
         e.state = 'recover'; e.t = 0; e.impactT = 0.12;
-        if (this.deadT <= 0 && this.inArea(e.atk, e.ox, e.oy, e.dir, pb.center.x, pb.center.y)) this.hurt(e.st.dmg);
+        if (this.deadT <= 0 && this.inArea(e.atk, e.ox, e.oy, e.dir, pb.center.x, pb.center.y)) this.hurt(e.st.dmg, e.ox, e.oy);
       }
     } else {
       e.t += dt;
@@ -582,7 +610,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ───────────── 맞기, 쓰러짐, 제자리 부활 ─────────────
-  private hurt(dmg: number) {
+  /** 맞기. fromX/fromY는 공격이 온 곳: 막는 중이고 앞쪽에서 왔으면 방패가 줄이거나 완전히 막는다 */
+  private hurt(dmg: number, fromX?: number, fromY?: number) {
+    if (this.blocking && this.guard && fromX !== undefined && fromY !== undefined) {
+      const pb = this.player.body as Phaser.Physics.Arcade.Body;
+      const toward = Math.atan2(fromY - pb.center.y, fromX - pb.center.x);
+      if (Math.abs(Phaser.Math.Angle.Wrap(toward - this.aim.angle())) <= this.guard.arc) {
+        dmg = Math.random() < this.guard.perfect ? 0 : Math.round(dmg * (1 - this.guard.reduce));
+      }
+    }
+    if (dmg <= 0) return;
     this.hp = Math.max(0, this.hp - dmg);
     hud.setHp(this.hp, this.cs.maxHp);
     if (this.hp <= 0) {

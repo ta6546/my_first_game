@@ -12,7 +12,7 @@ export interface Mod {
   mul?: number;
 }
 
-/** 기술 칸: 우클릭, Q, E, R, Shift. 장비가 칸을 채운다 (지금은 검의 E만 임시로) */
+/** 기술 칸: 우클릭(왼손), Q(주무기), E, R, Shift. 장비가 칸을 채운다 (지금은 검의 Q만 임시로) */
 export type SkillSlot = 'rmb' | 'q' | 'e' | 'r' | 'shift';
 export type SkillId = 'swordWave';
 
@@ -46,7 +46,7 @@ export const HANDS: Record<string, Hand> = {
       { from: 1.3, to: -1.3 },
       { from: -2.0, to: 0.8, dmg: 1.5, cd: 1.3, range: 1.1 },
     ],
-    skills: { e: 'swordWave' },
+    skills: { q: 'swordWave' }, // 한손검: Q 하나. 우클릭은 왼손 장비가 정한다
   },
 };
 
