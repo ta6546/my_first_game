@@ -135,10 +135,23 @@ function greatsword(scene: Phaser.Scene) {
   });
 }
 
+/** 검 (플레이어용, 임시): 손잡이가 아래, 날 끝이 위. 1/3로 줄이면 약 0.8칸 */
+function sword(scene: Phaser.Scene) {
+  const pal = { blade: '#c4c8d4', edge: '#f2f4fa', guard: '#b08a3a', grip: '#5a3a22', out: '#100c18' };
+  shaped(scene, 'sword', 12, 40, pal, ({ R, c }) => {
+    R('grip', 38, 80, 24, 18, 4);
+    R('guard', 4, 72, 92, 9, 3);
+    R('blade', 26, 10, 48, 64);
+    R('edge', 50, 10, 20, 64);
+    c.fillStyle = pal.edge; c.beginPath(); c.moveTo(26, 11); c.lineTo(50, 0); c.lineTo(74, 11); c.fill();
+  });
+}
+
 export function makeArt(scene: Phaser.Scene) {
   hero(scene);
   brute(scene);
   greatsword(scene);
+  sword(scene);
 
   // 흙먼지 (구르기)
   pixel(scene, 'dust', ['.d.', 'ddd', '.d.'], { d: '#8a8798' });
