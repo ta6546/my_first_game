@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npm run build && node tools/autotest.cjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

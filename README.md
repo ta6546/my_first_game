@@ -41,12 +41,11 @@ npm run dev     # 개발 서버 실행 → 브라우저에서 http://localhost:5
 
 코드를 저장하면 브라우저가 자동으로 새로고침된다.
 
-## 자동 테스트
-봇 3종(막무가내, 초보, 고수)이 직업 3개로 각각 화면 없이 빠르게 여러 판을 플레이하고 결과를 기록한다.
+## 자동 시험
+기능을 고칠 때마다 기존 기능(줍기, 인벤토리, 검 베기, 검기, 적 범위 공격, 막기, 쓰러짐과 부활, 구르기)이 그대로 되는지 화면 없는 브라우저로 확인한다.
 
 ```bash
-npm run autotest          # 직업 × 봇마다 10판
-npm run autotest -- 30    # 직업 × 봇마다 30판
+npm test
 ```
 
 결과는 `reports/autotest.md`에 저장된다. 처음 한 번은 `npm i -D playwright && npx playwright install chromium`이 필요하다.
@@ -55,14 +54,20 @@ npm run autotest -- 30    # 직업 × 봇마다 30판
 ```
 src/
   main.ts              게임 시작점 (해상도, 물리엔진)
-  hud.ts               체력, 방 번호, 알림 같은 화면 위 글자 (HTML)
-  character.ts         무기, 직업, 나이, 특성 수치표
-  creator.ts           캐릭터 만들기 창
+  hud.ts               체력 막대, 알림, 인벤토리 창 같은 화면 위 글자 (HTML)
+  character.ts         몸과 손(주먹, 검)의 능력치, 기술, 팔 피로 수치
+  items.ts             아이템 (검, 나무 방패)
+  enemy.ts             적 수치와 공격 범위 (대검 괴물)
   art.ts               코드로 그린 임시 도트 그림
-  scenes/GameScene.ts  거점, 전투, 적 AI, 방 생성. 맨 위 수치 표(P, KINDS)로 손맛 조절
-  bot.ts               자동 플레이 봇 3종
-  test.ts              자동 테스트 기록
-tools/autotest.cjs     자동 테스트 실행기 (봇들을 돌리고 보고서 작성)
+  scenes/
+    GameScene.ts       플레이어(이동, 구르기, 막기, 맞기, 쓰러짐), 입력, 매 프레임 순서
+    combat.ts          공격, 검 연속 베기, 기술(검기), 손에 든 검과 방패
+    enemies.ts         적의 움직임과 범위 공격
+    inventory.ts       줍기, 가방, 장비창
+    fatigue.ts         팔 피로
+    room.ts            방 만들기, 카메라
+    shared.ts          여러 파일이 함께 쓰는 수치
+tools/autotest.cjs     자동 시험
 ```
 
 ## 태블릿/외부에서 테스트하기
