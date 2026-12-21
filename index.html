@@ -35,14 +35,29 @@
       .main { font: inherit; font-size: 16px; padding: 10px 28px; border-radius: 8px; border: 0; background: #9b4dff; color: #fff; font-weight: 700; cursor: pointer; }
       .main:disabled { background: #4a4458; color: #8a8698; cursor: default; }
       #inv { display: none; }
-      #inv .card { min-width: 300px; text-align: left; }
+      #inv .card { max-width: none; width: min(860px, calc(100vw - 32px)); text-align: left; }
       #inv h1 { text-align: center; }
-      #invList { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-      .invRow { display: flex; gap: 12px; align-items: center; font: inherit; font-size: 15px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 2px solid #2e2940; background: #1f1c2a; color: #e8e6f0; cursor: pointer; }
-      .invRow .h { color: #8a8698; font-size: 13px; width: 44px; white-space: nowrap; }
-      .invRow.sel { border-color: #e8c45a; }
-      .invRow.empty { color: #6f6a82; cursor: default; }
-      .invRow.gap { margin-top: 8px; }
+      .invCols { display: grid; grid-template-columns: 170px 200px minmax(0, 1fr); gap: 16px; margin-bottom: 12px; }
+      .invCol h2 { margin: 0 0 8px; font-size: 14px; color: #8a8698; font-weight: 700; }
+      #invBody { width: 128px; height: 128px; image-rendering: pixelated; display: block; margin: 8px auto; background: #1f1c2a; border-radius: 8px; }
+      .invCol .note { font-size: 12px; color: #6f6a82; text-align: center; margin: 0; }
+      #invSlots { display: flex; flex-direction: column; gap: 6px; }
+      .invSlot, .invCell { display: flex; gap: 8px; align-items: center; font: inherit; font-size: 14px; text-align: left; padding: 6px 8px; border-radius: 8px; border: 2px solid #2e2940; background: #1f1c2a; color: #e8e6f0; cursor: pointer; min-height: 44px; }
+      .invSlot .h { color: #8a8698; font-size: 12px; width: 40px; white-space: nowrap; }
+      .invSlot img, .invCell img { width: 24px; height: 24px; image-rendering: pixelated; }
+      .invSlot.sel, .invCell.sel { border-color: #e8c45a; }
+      .invSlot.empty, .invCell.empty { cursor: default; }
+      .none { color: #6f6a82; font-size: 12px; }
+      #invTabs { display: flex; gap: 6px; margin-bottom: 8px; }
+      .invTab { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 0; background: #1f1c2a; color: #a8a4b8; cursor: pointer; }
+      .invTab.on { background: #e8c45a; color: #1a1408; font-weight: 700; }
+      #invBag { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      #invCompare { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #1f1c2a; font-size: 13px; min-height: 40px; }
+      #invCompare div { display: flex; justify-content: space-between; gap: 8px; }
+      #invCompare .dim { color: #6f6a82; }
+      #invCompare i { font-style: normal; }
+      #invCompare .up { color: #7fd8a8; }
+      #invCompare .down { color: #ff7a7a; }
       #inv .hint { font-size: 13px; color: #a8a4b8; margin: 0; text-align: center; }
     </style>
   </head>
@@ -61,8 +76,12 @@
       <div id="inv" class="modal">
         <div class="card">
           <h1>인벤토리</h1>
-          <div id="invList"></div>
-          <p class="hint">W/S 고르기 · F/Enter 장착·벗기 · Tab 닫기</p>
+          <div class="invCols">
+            <div class="invCol"><h2>신체 상태</h2><img id="invBody" alt="몸"><p class="note">부상, 오염은 나중에</p></div>
+            <div class="invCol"><h2>장비</h2><div id="invSlots"></div></div>
+            <div class="invCol"><h2>가방</h2><div id="invTabs"></div><div id="invBag"></div><div id="invCompare"></div></div>
+          </div>
+          <p class="hint">W/S 고르기 · A/D 가방 갈래 · F/Enter 장착·벗기 · Tab 닫기</p>
         </div>
       </div>
       <div id="overlay" class="modal">
@@ -71,11 +90,11 @@
           <p id="ovText">어느 날 세계 곳곳에 균열이 생기고 사람들이 사라지기 시작했다. 탑 입구는 아직 막혀 있다. 거점의 <b>허수아비</b>로 맨손 싸움을, <b>대검 괴물</b>로 피하기를 시험해 보자. 바닥의 <b>검</b>과 <b>나무 방패</b>를 주워 장착할 수도 있다. 바닥에 붉은 범위가 차오르다 꽉 차면 맞는다.</p>
           <table id="ovHelp">
             <tr><td>WASD</td><td>이동</td></tr>
-            <tr><td>좌클릭 / J</td><td>공격: 주먹, 검은 3번 이어 베기 (오래 쉬지 않고 치면 팔이 지친다)</td></tr>
+            <tr><td>좌클릭 / J</td><td>공격: 주먹, 검은 3번 이어 베기</td></tr>
             <tr><td>우클릭 / K</td><td>막기: 왼손에 방패를 들면 누르고 있는 동안 앞쪽을 막는다</td></tr>
             <tr><td>Q</td><td>기술: 검을 들면 검기 (임시)</td></tr>
             <tr><td>F</td><td>줍기</td></tr>
-            <tr><td>Tab</td><td>인벤토리: 장착하기, 벗기</td></tr>
+            <tr><td>Tab</td><td>인벤토리: 장비와 가방 (장착하기, 벗기)</td></tr>
             <tr><td>Space</td><td>구르기 (빠르게 몇 칸 이동, 무적 없음)</td></tr>
             <tr><td>T</td><td>자동 조준</td></tr>
           </table>

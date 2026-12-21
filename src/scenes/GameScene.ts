@@ -87,13 +87,15 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-J', () => (this.wantAttack = true));
     kb.on('keydown-SPACE', () => (this.wantRoll = true));
     kb.on('keydown-Q', () => (this.wantSkill = 'q'));
-    // 인벤토리: Tab으로 열고 닫는다. 열려 있으면 W/S로 고르고 F/Enter로 장착·벗기
+    // 인벤토리: Tab으로 열고 닫는다. 열려 있으면 W/S로 칸 고르기, A/D로 가방 갈래, F/Enter로 장착·벗기
     kb.addCapture('TAB');
     kb.on('keydown-TAB', () => this.inv.toggle());
     kb.on('keydown-F', () => (hud.invOpen ? this.inv.use() : (this.wantInteract = true)));
     kb.on('keydown-ENTER', () => hud.invOpen && this.inv.use());
     for (const k of ['W', 'UP']) kb.on(`keydown-${k}`, () => hud.invOpen && this.inv.move(-1));
     for (const k of ['S', 'DOWN']) kb.on(`keydown-${k}`, () => hud.invOpen && this.inv.move(1));
+    for (const k of ['A', 'LEFT']) kb.on(`keydown-${k}`, () => hud.invOpen && this.inv.switchTab(-1));
+    for (const k of ['D', 'RIGHT']) kb.on(`keydown-${k}`, () => hud.invOpen && this.inv.switchTab(1));
     kb.on('keydown-T', () => {
       hud.setAuto(!hud.auto);
       hud.toast(`자동 조준 ${hud.auto ? '켜짐' : '꺼짐'}`);

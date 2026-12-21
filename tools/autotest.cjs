@@ -34,12 +34,31 @@ const check = (name, ok, info = '') => results.push({ name, ok: !!ok, info });
       await page.keyboard.press('f');
       await wait(150);
     }
-    const bag = await ev(() => [...window.scene.inv.bag]);
-    check('줍기: F로 검과 방패를 주움', bag.includes('sword') && bag.includes('woodShield'), `가방 ${JSON.stringify(bag)}`);
+    const bag = await ev(() => [...window.scene.inv.bag.equip]);
+    check('줍기: F로 검과 방패를 주워 가방(장비)에 넣음', bag.includes('sword') && bag.includes('woodShield'), `가방 ${JSON.stringify(bag)}`);
 
     // ── 2. 인벤토리 (Tab, S, F) ──
     await page.keyboard.press('Tab'); await wait(100);
     const open = await ev(() => getComputedStyle(document.getElementById('inv')).display !== 'none');
+    const view = await ev(() => ({
+      cols: [...document.querySelectorAll('.invCol h2')].map((h) => h.textContent),
+      slots: document.querySelectorAll('.invSlot').length,
+      tabs: [...document.querySelectorAll('.invTab')].map((b) => b.textContent),
+      cells: document.querySelectorAll('.invCell').length,
+      body: document.getElementById('invBody').src.startsWith('data:image'),
+    }));
+    check('인벤토리 화면: 신체 상태 · 장비 · 가방 세 구역, 가방 갈래 장비 · 소모 · 기타', view.cols.join() === '신체 상태,장비,가방' && view.tabs.join() === '장비 2/6,소모 0/6,기타 0/8' && view.slots === 2 && view.cells === 6 && view.body, JSON.stringify(view));
+    // 키보드로 고르면 바꿨을 때 달라지는 능력치가 보인다 (S S = 가방 첫 칸의 검)
+    await page.keyboard.press('s'); await page.keyboard.press('s'); await wait(50);
+    const cmp = await ev(() => document.getElementById('invCompare').innerText);
+    check('비교: 검을 고르면 공격력 1 → 3이 보임', cmp.includes('검 장착') && cmp.includes('1 → 3'), cmp.replace(/\n/g, ' '));
+    // A/D로 갈래 바꾸기
+    await page.keyboard.press('d'); await wait(50);
+    const tab2 = await ev(() => [document.querySelector('.invTab.on').textContent, document.querySelectorAll('.invCell').length]);
+    await page.keyboard.press('a'); await wait(50);
+    const tab1 = await ev(() => document.querySelector('.invTab.on').textContent);
+    check('A/D로 가방 갈래 바꾸기', tab2[0] === '소모 0/6' && tab2[1] === 6 && tab1 === '장비 2/6', JSON.stringify([tab2, tab1]));
+    await ev(() => window.scene.inv.select(0));
     for (let i = 0; i < 2; i++) { await page.keyboard.press('s'); await page.keyboard.press('s'); await page.keyboard.press('f'); await wait(80); }
     const eq = await ev(() => ({ ...window.scene.inv.equip }));
     await page.keyboard.press('Tab'); await wait(100);
@@ -48,6 +67,27 @@ const check = (name, ok, info = '') => results.push({ name, ok: !!ok, info });
     check('인벤토리: 검은 오른손, 방패는 왼손에 장착', eq.right === 'sword' && eq.left === 'woodShield', JSON.stringify(eq));
     const char = await ev(() => document.getElementById('char').textContent);
     check('장착하면 캐릭터 표시가 바뀜', char.includes('검') && char.includes('나무 방패'), char);
+
+    // 마우스: 장비 칸을 누르면 벗고, 가방 칸을 누르면 다시 장착
+    await page.keyboard.press('Tab'); await wait(100);
+    await page.locator('.invSlot').first().click(); await wait(50);
+    const off = await ev(() => [window.scene.inv.equip.right, [...window.scene.inv.bag.equip]]);
+    await page.locator('.invCell').first().click(); await wait(50);
+    const on = await ev(() => [window.scene.inv.equip.right, window.scene.hand.id]);
+    await page.keyboard.press('Tab'); await wait(100);
+    check('마우스로 벗고 다시 장착', off[0] === null && off[1].includes('sword') && on[0] === 'sword' && on[1] === 'sword', JSON.stringify([off, on]));
+
+    // 가방이 가득 차면 줍지 못하고 바닥에 남는다
+    const fullBag = await ev(() => {
+      const s = window.scene, inv = s.inv;
+      inv.bag.equip = ['sword', 'sword', 'sword', 'sword', 'sword', 'sword'];
+      inv.place('sword', s.player.x + 2, s.player.y + 2);
+      const n = inv.ground.length; inv.pickUp();
+      const r = [inv.bag.equip.length, inv.ground.length === n];
+      inv.bag.equip = []; const g = inv.ground.pop(); g.s.destroy(); g.label.destroy();
+      return r;
+    });
+    check('가방(장비) 6칸이 차면 줍지 못하고 바닥에 남음', fullBag[0] === 6 && fullBag[1], JSON.stringify(fullBag));
 
     // 여기부터는 게임 시계를 멈추고 한 단계씩 직접 돌린다 (결과가 매번 같게)
     await ev(() => window.scene.game.loop.sleep());
