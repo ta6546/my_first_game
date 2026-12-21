@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { calcStats, type SkillSlot, SKILLS, type Swing } from '../character';
+import { type SkillSlot, SKILLS, type Swing } from '../character';
 import { takenDamage } from '../enemy';
 import type { GameScene } from './GameScene';
 import { HERO_SCALE, OY, T, type Target, type V2 } from './shared';
@@ -41,10 +41,8 @@ export class Combat {
   attack() {
     const g = this.g, h = g.hand;
     const sw = h.combo ? h.combo[this.comboStep] : null;
-    g.cs = calcStats(h, g.fatigue.mods());
     const range = g.cs.range * (sw?.range ?? 1), dmg = g.cs.dmg * (sw?.dmg ?? 1);
     g.attackCd = g.cs.atkCd * (sw?.cd ?? 1);
-    g.fatigue.addPunch();
     const ang = g.aim.angle();
     const slash = g.add.image(g.player.x, g.player.y, 'slash').setOrigin(4 / 34, 0.5).setRotation(ang)
       .setScale(range / 28).setFlipY(!!sw && sw.to < sw.from).setDepth(g.player.y + 20);

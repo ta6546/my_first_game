@@ -6,7 +6,7 @@ export type Stats = Record<StatKey, number>;
 
 /** 능력치에 덧붙는 효과. add를 먼저 더하고, 그다음 mul을 곱한다 */
 export interface Mod {
-  from: string; // 어디서 왔는지 (예: '팔 피로')
+  from: string; // 어디서 왔는지 (예: '부상', '오염')
   stat: StatKey;
   add?: number;
   mul?: number;
@@ -65,42 +65,4 @@ export function calcStats(hand: Hand, mods: Mod[] = []): Stats {
   for (const m of mods) if (m.add) s[m.stat] += m.add;
   for (const m of mods) if (m.mul !== undefined) s[m.stat] *= m.mul;
   return s;
-}
-
-// ───────────── 팔 피로 ─────────────
-// 주먹 1번에 부담 +1, 부담은 늘 초당 0.5씩 빠진다.
-// 쉬지 않고 치면(초당 2.5회) 7초쯤 부담 14에서 피로가 시작되고, 5초를 더 치면 24에서 최대(50% 감소).
-// 1.2초 동안 안 치면 빨리 빠져서, 최대 부담도 쉬기 시작해 3초면 다 풀린다.
-export const FATIGUE = {
-  perPunch: 1,
-  drain: 0.5,
-  restAfter: 1.2,
-  fullRest: 3,
-  showAt: 10, // 이때부터 머리 위 막대가 흐리게 보인다 (쉬지 않고 치면 약 5초)
-  start: 14,
-  max: 24,
-  maxPenalty: 0.5,
-};
-const REST_DRAIN = (FATIGUE.max - FATIGUE.drain * FATIGUE.restAfter) / (FATIGUE.fullRest - FATIGUE.restAfter);
-
-/** 쉰 시간(restT)에 따라 부담을 줄인다 */
-export function drainLoad(load: number, restT: number, dt: number) {
-  const rate = restT >= FATIGUE.restAfter ? REST_DRAIN : FATIGUE.drain;
-  return Math.max(0, load - rate * dt);
-}
-
-/** 부담에 따른 감소 비율 (0 ~ 0.5) */
-export function fatiguePenalty(load: number) {
-  const t = (load - FATIGUE.start) / (FATIGUE.max - FATIGUE.start);
-  return Math.min(1, Math.max(0, t)) * FATIGUE.maxPenalty;
-}
-
-/** 피로를 능력치 효과로: 공격 속도와 위력이 함께 줄어든다 */
-export function fatigueMods(load: number): Mod[] {
-  const p = fatiguePenalty(load);
-  if (p <= 0) return [];
-  return [
-    { from: '팔 피로', stat: 'atkCd', mul: 1 / (1 - p) },
-    { from: '팔 피로', stat: 'dmg', mul: 1 - p },
-  ];
 }

@@ -63,6 +63,16 @@ const check = (name, ok, info = '') => results.push({ name, ok: !!ok, info });
     });
     check('검 3번 이어 베기 피해 3, 3, 4.5', JSON.stringify(combo) === '[3,3,4.5]', JSON.stringify(combo));
 
+    // ── 3-1. 팔 피로 없음: 오래 베어도 피해와 간격이 그대로 ──
+    const long = await ev(() => {
+      const s = window.scene, e = s.foes.list[0]; e.hp = 1000;
+      s.player.setPosition(e.s.x - 14, e.s.y); s.aim.set(1, 0); s.combat.reset();
+      for (let i = 0; i < 60; i++) { s.combat.attack(); s.combat.update(0.3); }
+      const h = e.hp; s.combat.reset(); s.combat.attack(); const d = h - e.hp; e.hp = Infinity;
+      return [d, s.attackCd];
+    });
+    check('팔 피로 없음: 60번 벤 뒤에도 피해 3, 간격 0.55초', long[0] === 3 && Math.abs(long[1] - 0.55) < 1e-9, JSON.stringify(long));
+
     // ── 4. 검기 (Q 기술) ──
     const wave = await ev(() => {
       const s = window.scene, e = s.foes.list[0];

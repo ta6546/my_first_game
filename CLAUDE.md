@@ -13,7 +13,7 @@
 
 - 고친 뒤에는 `npm test`(빌드 + 자동 시험)를 돌려 기존 기능이 깨지지 않았는지 확인한다. 결과는 `reports/autotest.md`.
 - 새 기능을 만들면 `tools/autotest.cjs`에 그 기능의 시험도 한 줄 이상 넣는다.
-- 게임 장면은 역할별 파일로 나뉘어 있다 (`src/scenes/`: GameScene 플레이어·입력, combat 공격·기술, enemies 적, inventory 줍기·인벤토리, fatigue 팔 피로, room 방). 새 기능은 맞는 파일에 넣고, 한 파일이 너무 커지면 나눈다.
+- 게임 장면은 역할별 파일로 나뉘어 있다 (`src/scenes/`: GameScene 플레이어·입력, combat 공격·기술, enemies 적, inventory 줍기·인벤토리, room 방). 새 기능은 맞는 파일에 넣고, 한 파일이 너무 커지면 나눈다.
 
 ## 개발 기록 아티팩트 (기능이 바뀔 때마다 함께 고친다)
 

@@ -6,14 +6,13 @@ import { hud } from '../hud';
 import { type Guard, ITEMS } from '../items';
 import { Combat } from './combat';
 import { Enemies } from './enemies';
-import { Fatigue } from './fatigue';
 import { Inventory } from './inventory';
 import { applyView, buildRoom } from './room';
 import { DOOR_X, HERO_SCALE, OY, P, T, type Target, V, type V2 } from './shared';
 
 // 지금은 시험장: 거점 한 곳, 허수아비와 시험용 대검 괴물, 바닥의 검과 나무 방패. 탑 입구는 막혀 있다.
 // 이 파일은 플레이어(이동, 구르기, 막기, 맞기, 쓰러짐)와 입력, 매 프레임 순서를 맡는다.
-// 공격과 기술은 combat.ts, 적은 enemies.ts, 줍기와 인벤토리는 inventory.ts, 팔 피로는 fatigue.ts, 방은 room.ts
+// 공격과 기술은 combat.ts, 적은 enemies.ts, 줍기와 인벤토리는 inventory.ts, 방은 room.ts
 
 interface Input {
   mv: V2; aim: V2 | null; attack: boolean; roll: boolean; skill: SkillSlot | null; interact: boolean;
@@ -33,7 +32,6 @@ export class GameScene extends Phaser.Scene {
   combat!: Combat;
   foes!: Enemies;
   inv!: Inventory;
-  fatigue!: Fatigue;
   private fx!: Phaser.GameObjects.Graphics;
 
   // 플레이어 상태
@@ -69,7 +67,6 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
     applyView(this);
 
-    this.fatigue = new Fatigue(this);
     this.foes = new Enemies(this);
     this.inv = new Inventory(this);
     this.placeDummy(27 * T, OY + 7 * T);
@@ -130,7 +127,6 @@ export class GameScene extends Phaser.Scene {
     if (!hud.started || hud.invOpen) return;
     const dt = Math.min(delta / 1000, 0.05);
     this.fx.clear();
-    this.fatigue.update(dt);
     if (this.deadT > 0) this.updateDead(dt);
     else this.updatePlayer(dt, this.humanInput());
     this.combat.update(dt);
@@ -200,7 +196,6 @@ export class GameScene extends Phaser.Scene {
       this.player.setFlipX(this.aim.x < 0).setAngle(0);
     }
 
-    this.fatigue.drawBar(this.fx);
     // 조준점
     this.fx.fillStyle(0xffffff, 0.5);
     this.fx.fillRect(Math.round(this.player.x + this.aim.x * 18) - 1, Math.round(this.player.y + this.aim.y * 18) - 1, 2, 2);
@@ -220,7 +215,7 @@ export class GameScene extends Phaser.Scene {
     const r = this.inv.equip.right, l = this.inv.equip.left;
     this.hand = (r && ITEMS[r].hand) || HANDS.fist;
     this.guard = (l && ITEMS[l].guard) || null;
-    this.cs = calcStats(this.hand, this.fatigue.mods());
+    this.cs = calcStats(this.hand);
     this.combat.reset();
     hud.setChar(`${CHARACTER.label} · ${this.hand.name}${l ? ` + ${ITEMS[l].name}` : ''}`);
   }

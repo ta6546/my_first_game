@@ -55,7 +55,7 @@ npm test
 src/
   main.ts              게임 시작점 (해상도, 물리엔진)
   hud.ts               체력 막대, 알림, 인벤토리 창 같은 화면 위 글자 (HTML)
-  character.ts         몸과 손(주먹, 검)의 능력치, 기술, 팔 피로 수치
+  character.ts         몸과 손(주먹, 검)의 능력치, 기술
   items.ts             아이템 (검, 나무 방패)
   enemy.ts             적 수치와 공격 범위 (대검 괴물)
   art.ts               코드로 그린 임시 도트 그림
@@ -64,7 +64,6 @@ src/
     combat.ts          공격, 검 연속 베기, 기술(검기), 손에 든 검과 방패
     enemies.ts         적의 움직임과 범위 공격
     inventory.ts       줍기, 가방, 장비창
-    fatigue.ts         팔 피로
     room.ts            방 만들기, 카메라
     shared.ts          여러 파일이 함께 쓰는 수치
 tools/autotest.cjs     자동 시험
